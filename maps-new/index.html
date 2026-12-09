@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"> <!-- без значка: иначе браузер просит favicon.ico и пишет 404 в консоль -->
+<title>World History Maps | Historica</title>
+<!-- Метка «скрипты работают». Без неё страница показывается неподвижной:
+     просмотрщики в мессенджерах и «Файлах» iPhone скрипты не выполняют,
+     и раньше на их месте был пустой синий экран (4 декабря 2026). -->
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else if(/[?&]login\b/.test(location.search)) document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Шрифты как на historica.org: заголовки EB Garamond, текст Roboto (Light — основной) -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Токены — те же, что в прототипе навигации (timeline_v2.html).
+   Страница говорит языком карты: панели #122C51 80% поверх изображения. */
+:root{
+  --panel: rgba(18,44,81,0.8);
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --text-glow: 0 1px 12px rgba(11,30,58,0.6);  /* тень под текстом на карте */
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+}
+/* Сетка сайта (historica.org, container-xlarge): колонка 1200, на 1440 поля по 120.
+   Уже 1264 поле не опускается ниже 32, на планшете 32, на телефоне 16.
+   --col — одна ширина текстовой колонки для первого экрана, остановок и финала.
+   --text-top — линия, с которой начинается текст на ВСЕХ сценах: раньше блок
+   центрировался по высоте, и верх надзаголовка прыгал от сцены к сцене на 74px.
+   Считается под самую высокую сцену (около 440): на 900 это 230, ниже 184 —
+   шапка 120 + 64 — не опускается.
+   Отступы — только ряд сайта: 16 / 32 / 40 / 48 / 64 / 80 (6 декабря 2026). */
+:root{
+  --pad: max(32px, calc((100vw - var(--container)) / 2));
+  --col: 560px;
+  --head: 120px;
+  --text-top: max(184px, calc((var(--stage) - 440px) / 2));
+}
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)} /* всё без своего стиля — Body */
+a{color:inherit}
+
+/* ---------- шапка сайта: прозрачная поверх карты ---------- */
+/* Шапка закреплена, как на живом сайте: ▶ сам ведёт страницу вниз,
+   и шапка не должна уезжать вместе с ней. */
+/* Размеры как на сайте: высота 120 (поля 32 + кнопка 48 + 32), колонка 1200,
+   логотип 44, ссылки плашками 12.8px на белом 15%. Углы — скруглённые 10,
+   как в карте, а не прямые, как на сайте: решение Андрея (6 декабря 2026).
+   Логотип был 56 — шире сайтового на четверть (232 против 185), шапка выходила
+   тяжёлой. Ссылки стояли через 8 и липли к логотипу; теперь, как на сайте,
+   через 16 и прижаты вправо к кнопкам — свободное место уходит между логотипом
+   и меню, а не размазывается по зазорам. */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный */
+  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — в меню профиля, а не в шапке и не в бургере */
+.signed-in .head-cta > .btn:not(.solid),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+
+/* ---------- путешествие: первый экран и остановки на одной сцене ----------
+   Сцена (карта, затемнение, шкала) закреплена и стоит, пока листается всё
+   путешествие. Поверх неё едут слои: первый экран, потом остановки.
+   Пока страница вверху, время идёт само; как только человек листает,
+   год двигает прокрутка — «Scroll to travel» буквально. */
+.journey{position:relative; overflow-x:clip} /* скриншоты выезжают из-за правого края */
+/* clip, а не hidden: hidden всё равно прокручивается программно, и при нажатии
+   на кнопку браузер сдвигал сцену вбок — за скриншотом, ждущим за правым краем */
+/* --screen — высота видимой области. На телефоне 100vh выше неё: в Safari
+   туда входит место под адресной строкой, и шкала уезжала под панель браузера.
+   dvh меняется вместе с панелью, поэтому шкала всегда стоит над ней.
+   --stage — высота сцены: не ниже 680 на компьютере, на телефоне ровно экран.
+   Слои поднимаются ровно на неё, иначе текст и сцена расходились бы. */
+:root{--screen:100vh; --stage:max(var(--screen), 680px)}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+.stage{position:sticky; top:0; height:var(--stage); overflow:clip; z-index:0}
+.layers{position:relative; margin-top:calc(-1 * var(--stage)); z-index:1; pointer-events:none}
+.layers a, .layers button{pointer-events:auto}
+/* первый экран прилипает, пока проходят его отрезок времени (1000 → 1250) */
+.intro-track{position:relative; height:160vh}
+.js .intro-pin{display:none} /* первый экран переносится на сцену скриптом */
+
+/* ---------- без скриптов ----------
+   Страница становится обычной: неподвижная карта 1500 года фоном,
+   первый экран и остановки листаются поверх неё по очереди.
+   Шкалы нет — без скрипта она не двигается и только обманывала бы. */
+.still{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(0.85) brightness(0.92)}
+.js .still{display:none}
+html:not(.js) .year{display:none}
+html:not(.js) .intro-pin{position:sticky; top:0; height:var(--stage)}
+/* Остановки без скрипта — обычные блоки во всю высоту экрана, а не
+   полоски по 70vh: внутри них раньше скриншот сжимался до 30–60px
+   (Telegram на телефоне Андрея, 6 декабря 2026). Блок растёт под
+   содержимое, скриншот сохраняет свой размер. */
+html:not(.js) .stop{height:auto}
+html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
+.gap{height:var(--h)}
+/* Карта — стопка кадров по годам, не видео: перетекание считает тот же код,
+   что двигает маркер, поэтому шкала и карта не могут разойтись. */
+.frames{position:absolute; inset:0}
+.frames img{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0;
+  /* как на карте: тайлы чуть приглушены, интерфейс поверх — нет */
+  filter:saturate(0.85) brightness(0.92);
+}
+/* «Coming soon» — новость, а не ещё одна функция. Аня её пролистала
+   (6 декабря 2026): остановка выглядела как соседние. Здесь карта почти
+   гаснет — экран сразу читается как другой, а карточки выходят вперёд. */
+.frames{transition: filter var(--dur-4) var(--ease-out)}
+.stage.calm .frames{filter:brightness(0.38) saturate(0.5)}
+/* После заставки карта — спокойный фон (вариант В, 6 декабря 2026):
+   приглушена, чтобы скриншоты функций — тоже кадры карты — выходили
+   вперёд, а не сливались с ней («карта на фоне карты», Аня).
+   Время больше не идёт, поэтому плашка года уходит. «Coming soon» темнее
+   остальных — так он по-прежнему отличается. */
+.stage.rest .frames{filter:brightness(0.55) saturate(0.6)}
+.stage.rest.calm .frames{filter:brightness(0.38) saturate(0.5)}
+.year{transition: opacity var(--dur-4) var(--ease), transform var(--dur-4) var(--ease)}
+.stage.rest .year{opacity:0; transform:translateY(12px)}
+
+/* Затемнение слева под текстом и снизу под шкалой; карта справа остаётся живой.
+   Плашки под текстом нет: карта яркая и с крупными подписями, коробка с пятью
+   уровнями текста спорила с ней (решено 4 декабря 2026). */
+/* Под текстом карта чуть размыта (3px): подписи стран (HUNGARY, BOSNIA)
+   лезли в абзацы. Цвета и берега остаются, буквы расплываются. 7px Андрей
+   счёл слишком плотным; затемнение плотнее отклонено — гасило цвет карты
+   (6 декабря 2026). Полоса кончается сразу за колонкой текста. */
+.stage::before{
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur);
+  -webkit-mask-image:linear-gradient(90deg, #000 0%, #000 40%, transparent 58%);
+          mask-image:linear-gradient(90deg, #000 0%, #000 40%, transparent 58%);
+}
+.stage::after{
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:
+    linear-gradient(90deg, rgba(11,30,58,0.92) 0%, rgba(11,30,58,0.78) 30%, rgba(11,30,58,0.25) 55%, rgba(11,30,58,0) 70%),
+    linear-gradient(0deg, rgba(11,30,58,0.35) 0%, rgba(11,30,58,0) 20%);
+}
+
+/* Одна левая линия — край колонки сайта (--pad): логотип, заголовок, текст, кнопки.
+   Верх первого экрана — та же линия --text-top, что у остановок. */
+.intro{position:absolute; z-index:5; left:var(--pad); top:var(--text-top); width:var(--col)}
+.intro h1{font:var(--ts-h1)}
+.intro p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--white); text-shadow:var(--text-glow)}
+.intro .actions{margin-top:var(--s-48); display:flex; align-items:center; gap:var(--s-16)}
+/* вторая кнопка — такой же высоты, контуром: раньше это была серая подпись,
+   её не было видно и было непонятно, что она нажимается */
+/* Один контур терялся. Тёмный фон панели тоже не годится: кнопка стоит
+   на левом затемнении того же синего. Поэтому светлое матовое стекло:
+   белый 14% с размытием и контур белым 50%. */
+.scroll-cue{gap:var(--s-8)} /* остальное — обычная .btn: стекло теперь у всех второстепенных */
+.scroll-cue i{display:block; width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:7px solid var(--white)}
+
+/* ---------- год ----------
+   Шкалы больше нет: она только мешала (Андрей, 6 декабря 2026). От неё
+   осталась плашка с годом — та же, что в карте: панель #122C51 80%,
+   год 18 Medium табличными цифрами, чтобы число не дрожало, пока считает.
+   Стоит в левом нижнем углу, на той же левой линии, что текст. */
+.year{
+  position:absolute; z-index:6; left:var(--pad); bottom:32px;
+  height:40px; min-width:80px; padding:0 var(--s-16); border-radius:var(--r-m);
+  display:flex; align-items:center; justify-content:center;
+  border:1px solid var(--line);
+  font:var(--ts-num); font-variant-numeric:tabular-nums; pointer-events:none;
+}
+
+/* ---------- сцены ----------
+   Текст и скриншоты больше не едут вместе со страницей: при загрузке скрипт
+   переносит их на закреплённую сцену, поверх карты. Блоки .stop и .gap
+   в разметке остались пустыми отрезками пути — они задают, сколько прокрутки
+   приходится на остановку и на переезд между ними.
+   Раньше всё выезжало снизу вместе с прокруткой, и это не читалось как
+   движение интерфейса (Андрей, 4 декабря 2026: «не смарт-анимация»).
+   Теперь сцена сменяется как Smart Animate в Figma: уходящая быстро гаснет,
+   новая въезжает на место. Какая сцена сейчас — решает положение на
+   странице, та же ось, что у года. */
+/* Остановка — 56% экрана: на ней год стоит и карта не меняется, и целый экран
+   такой стоянки читался как «листаю, а ничего не происходит» (4 декабря 2026).
+   70% было всё ещё долго: Аня (6 декабря 2026) — «иногда скролл не срабатывает».
+   Проскочить остановку теперь не даёт упор в прокрутке, поэтому длина ей
+   для этого не нужна. */
+.stop{position:relative; height:var(--h, 56vh)}
+.scenes{position:absolute; inset:0; z-index:5; pointer-events:none}
+.scene{pointer-events:none}
+.scene.on{pointer-events:auto}
+/* Текст стоит на линии --text-top, а не по центру высоты: так он начинается
+   с одной высоты на всех сценах. Скриншот — в правой части колонки,
+   по центру между шапкой и шкалой, как раньше. */
+.stop-in{
+  position:absolute; inset:0;
+  display:flex; align-items:flex-start; gap:var(--s-64); padding:var(--text-top) var(--pad) 104px;
+}
+/* Текст сцен: три ступени, которые видно сразу — заголовок 56, абзац 20,
+   список 16 (вариант 2 из двух, выбран Андреем 6 декабря 2026). Раньше
+   абзац и список были Light на 80–86% белого и терялись на карте, а отступы
+   до абзаца и до списка были одинаковые (32/32) — всё сливалось.
+   Теперь: абзац ближе к заголовку (24), список отбит сильнее (32);
+   текст чисто белый, абзац Regular, под буквами мягкая тень от карты. */
+.stop-text{flex:0 0 var(--col); width:var(--col)}
+.stop-kicker{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; opacity:var(--o-2)}
+.stop-in h2{margin-top:var(--s-16); font:var(--ts-h2)}
+/* заголовок в две строки — поровну: при 56 «…on one / map» оставлял слово сиротой */
+.intro h1, .stop-in h2{text-wrap:balance}
+.stop-in p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--white); text-shadow:var(--text-glow)}
+.stop-in ul{margin-top:var(--s-32); padding:0; list-style:none; font:var(--ts-body); color:var(--text-2); text-shadow:var(--text-glow)}
+/* У каждого пункта своя иконка вместо чёрточки (Андрей, 6 декабря 2026,
+   вариант 3). Чёрточки Аня назвала «супер академичными»; иконки того же
+   рисунка, что в карточках «Coming soon», — страница читается одним целым. */
+.stop-in li{position:relative; padding-left:var(--s-32); margin-top:var(--s-12)}
+.stop-in li svg{position:absolute; left:0; top:1px; width:20px; height:20px; opacity:var(--o-2)}
+/* скриншот — панель цвета карты: рамка-волосок, скругление 14, тень как у шкалы */
+.shot{
+  position:absolute; right:var(--pad); top:calc(var(--head) + 16px); bottom:64px;
+  width:calc(100% - 2 * var(--pad) - var(--col) - 64px);
+  display:flex; align-items:center; justify-content:flex-end;
+}
+.shot img{
+  display:block; max-height:min(100%, 640px); max-width:100%; width:auto;
+  border-radius:var(--r-l); border:1px solid var(--line);
+  box-shadow:var(--shadow-l);
+}
+/* Скриншоты функций — одна рамка 4:5 у всех: кадр живой карты целиком,
+   панель вместе с куском карты вокруг (выбор Андрея, 6 декабря 2026:
+   «будто мы в реальном интерфейсе»). Сняты с map.historica.org в одном окне.
+   Рамка — .pic: она держит форму 4:5, скругление и тень. */
+.shot .pic{
+  display:block; position:relative; overflow:hidden; flex:none;
+  height:min(100%, 640px); aspect-ratio:4/5; max-width:100%;
+  border-radius:var(--r-l); border:1px solid var(--line);
+  box-shadow:var(--shadow-l);
+}
+.shot .pic img{
+  width:100%; height:100%; max-height:none; object-fit:cover;
+  border:0; border-radius:0; box-shadow:none;
+}
+
+/* Смена сцены. Строки текста въезжают снизу одна за другой (--d — задержка
+   каждой), скриншот выезжает справа чуть позже текста. Уходят быстрее, чем
+   приходят: появление показываем, исчезновение убираем с дороги — то же
+   правило, что у панелей в прототипе. Направление зависит от того, куда
+   движется время: вперёд — уходящее уезжает вверх и влево, назад — наоборот. */
+/* Появляется из лёгкого размытия, как проявляется в фокусе: вместе с
+   подъёмом это читается мягче, чем просто прозрачность. Уходит тоже
+   в размытие, но быстрее. */
+.t, .js .shot{
+  opacity:0; filter:blur(8px); will-change:transform, opacity, filter;
+  transition: opacity var(--dur-3) var(--ease-in), transform var(--dur-3) var(--ease-in), filter var(--dur-3) var(--ease-in);
+}
+.scene.future .t{transform:translateY(28px)}
+.scene.past .t{transform:translateY(-20px)}
+.scene.future .shot{transform:translateX(120px) scale(0.96)}
+.scene.past .shot{transform:translateX(-60px) scale(0.98)}
+.scene.on .t, .scene.on .shot{
+  opacity:1; transform:none; filter:none;
+  transition: opacity var(--dur-4) var(--ease-out) var(--d, 0ms), transform var(--dur-5) var(--ease-out) var(--d, 0ms), filter var(--dur-4) var(--ease-out) var(--d, 0ms);
+}
+
+/* Загрузка: карта проявляется, шапка опускается сверху, шкала поднимается
+   снизу — каждый предмет приходит со своей стороны, а не возникает разом. */
+@keyframes map-in{from{opacity:0; transform:scale(1.04)}}
+@keyframes head-in{from{opacity:0; transform:translateY(-14px)}}
+@keyframes year-in{from{opacity:0; transform:translateY(28px)}}
+.js .frames{animation: map-in var(--dur-6) var(--ease-out) both}
+/* backwards, а не both: с both анимация висит на шапке вечно, и размытие
+   под плашкой меню видело только саму шапку — текст страницы сквозь неё читался */
+.js .site-head{animation: head-in var(--dur-5) var(--ease-out) .15s backwards}
+.js .year{animation: year-in var(--dur-5) var(--ease-out) .45s backwards}
+
+@media (prefers-reduced-motion: reduce){
+  .t, .shot, .scene.on .t, .scene.on .shot{transform:none; filter:none; transition:opacity .2s linear}
+  .js .frames, .js .site-head, .js .year{animation:none}
+}
+
+/* «Coming soon» — только будущие слои (вариант Б, Андрей, 6 декабря 2026).
+   Раньше сверху стояла панель трёх нынешних слоёв: знакомый интерфейс
+   делал остановку похожей на соседние функции, и Аня её пролистала.
+   Теперь здесь только новое: четыре карточки крупнее, у каждой своя
+   иконка и метка «In development». Слева кнопка «Follow on LinkedIn» —
+   у новости есть действие: узнать, когда слой выйдет. */
+.shot.next{top:var(--text-top); align-items:flex-start}
+.next-in{width:100%; max-width:var(--col)}
+.stop-text .actions{margin-top:var(--s-40); display:flex}
+.btn.follow{gap:var(--s-8); padding:0 var(--s-24) 0 var(--s-16)}
+.btn.follow svg{width:20px; height:20px; flex:none}
+.fut{display:grid; grid-template-columns:1fr 1fr; gap:var(--s-16)}
+.fut > div{
+  padding:var(--s-24); border-radius:var(--r-l); border:1px solid var(--line); box-shadow:var(--shadow-l);
+}
+.fut-top{display:flex; align-items:center; justify-content:space-between; gap:var(--s-12); margin-bottom:var(--s-24)}
+.fut .ico{width:var(--icon-l); height:var(--icon-l); flex:none}
+.fut i{
+  display:inline-flex; align-items:center; gap:var(--s-8); height:20px; padding:0 var(--s-8);
+  border-radius:var(--r-s); background:var(--glass); font:var(--ts-overline);
+  letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-2);
+  white-space:nowrap;
+}
+.fut i svg{width:12px; height:12px; flex:none}
+.fut b{display:block; font:var(--ts-lead-m)}
+.fut span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+/* Экран низкий: пояснения под названиями убираются — иначе карточки
+   уходят за низ экрана. */
+@media (min-width:1001px) and (max-height:820px){
+  .fut span{display:none}
+  .fut > div{padding:var(--s-16)}
+  .fut-top{margin-bottom:var(--s-16)}
+}
+/* Узкая правая колонка (336 на 1024): две колонки не влезают. Здесь
+   карточки строками: иконка, название, метка справа; пояснений нет. */
+@media (min-width:1001px) and (max-width:1279px){
+  .fut{grid-template-columns:1fr; gap:var(--s-8)}
+  .fut > div{display:flex; align-items:center; gap:var(--s-12); padding:var(--s-16) var(--s-16)}
+  .fut-top{display:contents}
+  .fut .ico{width:24px; height:24px; order:0}
+  .fut b{order:1; font:var(--ts-body-m)}
+  .fut i{order:2; margin-left:auto}
+  .fut span{display:none}
+}
+/* Планшет (561–1000): карточки под текстом во всю ширину, два на два.
+   Четыре в ряд не влезали — метки «In development» распирали карточки. */
+@media (min-width:561px) and (max-width:1000px){
+  .shot.next{align-self:stretch}
+  .next-in{max-width:none}
+  .fut{grid-template-columns:1fr 1fr; gap:var(--s-12)}
+  .fut > div{padding:var(--s-16)}
+  .fut-top{margin-bottom:var(--s-16)}
+  .fut .ico{width:28px; height:28px}
+  .fut b{font:var(--ts-body-m)}
+  .fut span{font:var(--ts-small)}
+}
+
+/* последний экран: та же левая линия и те же кнопки, что у первого */
+.stop-in.outro h2{margin-top:0; font:var(--ts-h1)}
+.outro .actions{margin-top:var(--s-48)}
+
+/* Подвал — как на historica.org (Андрей, 6 декабря 2026: «не как на сайте»).
+   Сверено с живым сайтом: поля 64 сверху и снизу, колонка 1200; в верхнем
+   ряду логотип 44 слева, ссылки 12.8 по центру через 24, соцсети 24 через 12
+   справа; линия белая 15%, от неё по 32; внизу по центру копирайт и
+   Privacy Policy 11.2. Подпись Esri обязательна (условия подложки) —
+   она стоит в нижней строке рядом с копирайтом. */
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+/* Подвал наезжает на карту снизу, а не выталкивает её вверх. Раньше в самом
+   низу сцена уезжала вместе с картой, и «Your turn to travel» пряталась
+   под шапку (на телефоне всегда, на компьютере — после нового, высокого
+   подвала). Теперь участок карты длиннее на высоту подвала (--foot-h,
+   считает скрипт), а подвал поднят на столько же: карта стоит до конца. */
+.js .layers{padding-bottom:var(--foot-h, 0px)} /* не у .journey: липкая карта не заходит в отступ родителя */
+.js .site-foot{margin-top:calc(-1 * var(--foot-h, 0px))}
+/* Фон подвала — как у страницы Map Builder: линии рельефа и зерно поверх
+   --deep (8 декабря 2026). Подвал наезжает на карту, поэтому фон непрозрачный,
+   а рисунок — слоем под содержимым. */
+.site-foot::before, .site-foot::after{content:""; position:absolute; inset:0; pointer-events:none}
+.site-foot::before{background:url(media/bg-contours.png) center / cover no-repeat; opacity:.09;
+    /* мягче и темнее (8 декабря 2026): линии чуть размыты, без свечения — неон отклонён */
+    filter:blur(.6px)}
+.site-foot::after{opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot > *{position:relative; z-index:1}
+
+/* ---------- планшет и узкое окно: текст над скриншотом ---------- */
+/* Шапка шире колонки, чем кажется: логотип 185 + ссылки 594 + кнопки 369 и зазоры 16.
+   Уже 1280 первой уходит «Make a Donation» (её место занимает кнопка меню),
+   уже 1120 — ссылки. Было 1100: с кнопкой меню шапка на 1100 вылезала на 7px
+   за поле 32, порог поднят на 20 (6 декабря 2026). */
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+/* Шапка 80 (поля 16 + кнопка 48 + 16): ссылок здесь нет, 120 было бы пустым местом. */
+/* планшет: заголовки между компьютером и телефоном (только Maps — у Map Builder
+   здесь раскладка 1440) */
+@media (min-width: 561px) and (max-width: 1000px){ :root{--t-h1:48px; --t-h2:40px} }
+@media (max-width: 1000px){
+  :root{--pad:32px; --head:80px; --text-top:128px}
+  .intro{right:var(--pad); width:auto; max-width:var(--col)}
+  .stop-in{flex-direction:column; align-items:flex-start; gap:var(--s-32)}
+  .stop-text{flex:none; width:auto; max-width:var(--col)}
+  .shot{position:static; width:auto; height:auto; min-height:0; flex:1 1 auto; justify-content:flex-start}
+  .shot img{max-width:100%; max-height:42vh}
+  .shot .pic{height:min(100%, 42vh)}
+  html:not(.js) .shot .pic{height:auto; width:100%; max-width:512px}
+}
+/* ---------- телефон ----------
+   Та же страница и та же ось, меняется только раскладка: текст сверху во всю
+   ширину, скриншот под ним, шкала внизу. Левая линия — 16px (поле телефона),
+   у логотипа, текста, кнопок и стрелки шкалы она общая, как 32px на компьютере. */
+@media (max-width: 560px){
+  :root{--stage:var(--screen); --pad:16px; --text-top:112px} /* 680 на телефоне выше экрана — шкала пряталась */
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta .btn{padding:0 var(--s-16)}
+  /* кнопка меню 40: с 48 между логотипом и Explore оставалось 4px (выбор Андрея) */
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  /* Explore в шапке той же высоты 40, что и меню: с 48 она выпирала рядом
+     с бургером и логотипом 32 (Андрей, 6 декабря 2026). Только в шапке —
+     в панели меню и на первом экране кнопки остаются 48. */
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))} /* во всю колонку, по линии 16 */
+  .menu-panel .btn{padding:0 var(--s-16)}
+  /* Затемнение сверху вниз, а не слева: текст здесь во всю ширину, и справа
+     он стоял на яркой карте. Нижняя часть карты остаётся живой. */
+  .stage::before{
+    -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 40%, transparent 56%);
+            mask-image:linear-gradient(180deg, #000 0%, #000 40%, transparent 56%);
+  }
+  .stage::after{
+    background:
+      linear-gradient(180deg, rgba(11,30,58,0.9) 0%, rgba(11,30,58,0.78) 38%, rgba(11,30,58,0.2) 62%, rgba(11,30,58,0) 75%),
+      linear-gradient(0deg, rgba(11,30,58,0.55) 0%, rgba(11,30,58,0) 22%);
+  }
+  /* После заставки карта на телефоне гасится сильнее, чем на компьютере.
+     Там её вдобавок накрывает затемнение слева на всю высоту, а здесь оно
+     только сверху — нижняя половина оставалась яркой, и «тень» не читалась
+     (Андрей, 6 декабря 2026). */
+  .stage.rest .frames{filter:brightness(0.38) saturate(0.5)}
+  .stage.rest.calm .frames{filter:brightness(0.28) saturate(0.45)}
+  .intro p{margin-top:var(--s-16)}
+  /* две кнопки в ряд, поровну: в столбик вторая падала на середину карты */
+  .intro .actions, .outro .actions{margin-top:var(--s-32); gap:var(--s-16)}
+  .intro .btn{flex:1 1 0; justify-content:center; padding:0 var(--s-16)}
+
+  .stop-in{gap:var(--s-16); padding-bottom:104px}
+  .stop-in h2{margin-top:var(--s-16)}
+  .stop-in p{margin-top:var(--s-16)}
+  .stop-in ul{margin-top:var(--s-16)}
+  .stop-in li{margin-top:var(--s-8); padding-left:var(--s-32)}
+  .stop-in li svg{width:18px; height:18px; top:2px}
+  .shot{width:100%; justify-content:center}
+  .shot img{max-height:100%; max-width:100%}
+  /* Остановка со скриншотом — в два шага (6 декабря 2026). Текст и большой
+     скриншот на экран телефона вместе не влезают: скриншот выходил 282px,
+     буквы панели по 7px. Обрезать кадр Андрей отказался («странно выглядит»),
+     убрать список под абзацем тоже — текст объясняет лучше картинки.
+     Поэтому: шаг 1 — весь текст; листаешь дальше — абзац и список уходят,
+     заголовок остаётся, под ним выезжает скриншот целиком, во всю ширину,
+     левым краем по линии 16px. Остановка вдвое длиннее, шаг — половина. */
+  .stop.two{height:140vh}
+  .scene.two .shot{
+    position:absolute; left:var(--pad); right:var(--pad); width:auto;
+    top:var(--shot-top, 200px); bottom:104px;
+    container-type:size; justify-content:flex-start; align-items:flex-start;
+  }
+  .shot .pic{height:min(100cqh, 125cqw); width:auto; max-width:100%}
+  .scene.on.two:not(.step2) .shot{opacity:0; transform:translateY(40px); filter:blur(8px)}
+  .scene.on.two.step2 .stop-text > p, .scene.on.two.step2 .stop-text > ul, .scene.on.two.step2 .stop-text > .actions{
+    opacity:0; transform:translateY(-16px); filter:blur(8px);
+    transition: opacity var(--dur-3) var(--ease-in), transform var(--dur-3) var(--ease-in), filter var(--dur-3) var(--ease-in);
+  }
+  /* «Coming soon» тоже в два шага: карточки встают под заголовок, кнопка уходит с абзацем */
+  .next-in{width:100%}
+  .stop-text .actions{margin-top:var(--s-24)}
+  /* метки «In development» здесь нет: с ней карточка вылезала за край
+     экрана, а заголовок «on the way» и так говорит, что слоёв ещё нет */
+  .fut{grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--s-8)}
+  .fut > div{padding:var(--s-12) var(--s-16) var(--s-16)}
+  .fut-top{margin-bottom:var(--s-8)}
+  .fut .ico{width:24px; height:24px}
+  .fut i{display:none}
+  .fut span{margin-top:var(--s-4); font:var(--ts-caption)}
+
+  .year{bottom:16px}
+
+  /* подвал на телефоне — как на сайте: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{margin-bottom:var(--s-8)}
+  .foot-bottom a{order:-1; font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+/* Телефон, повёрнутый боком: экран ниже 500. Текст и скриншот снова рядом,
+   подзаголовков и списков нет — иначе не влезает ничего. */
+@media (max-height: 500px) and (orientation: landscape){
+  :root{--t-h1:32px; --t-h2:28px}
+  :root{--stage:var(--screen); --head:64px; --text-top:80px}
+  .logo, .logo img{height:32px}
+  .intro{width:auto; right:40%}
+  .intro p{margin-top:var(--s-16); font:var(--ts-body)}
+  .intro .actions{margin-top:var(--s-16)}
+  .btn{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .menu-panel nav a{height:36px}
+  .stop-in{flex-direction:row; gap:var(--s-32); padding-bottom:96px}
+  .stop-text{flex:0 0 42%}
+  .stop-in h2{margin-top:var(--s-8)}
+  .stop-in p{margin-top:var(--s-16); font:var(--ts-small)}
+  .stop-in ul{display:none}
+  .shot{height:100%; margin-left:auto; flex:1 1 auto; justify-content:flex-end; align-self:stretch}
+  .shot img{max-height:100%; max-width:100%}
+  /* «Coming next» боком: без пояснений и меток — иначе не влезает */
+  .shot.next{align-items:flex-start}
+  .next-in{width:100%; max-width:420px}
+  .stop-text .actions{margin-top:var(--s-16)}
+  .fut{gap:var(--s-8)}
+  .fut > div{padding:var(--s-8) var(--s-12)}
+  .fut-top{margin-bottom:var(--s-4)}
+  .fut .ico{width:20px; height:20px}
+  .fut i, .fut span{display:none}
+  .fut b{font:var(--ts-small-m)}
+  .year{bottom:16px}
+}
+/* ---------- акцент (8 декабря 2026; цвет вне брендгайда — проговорить с командой) ----------
+   Тот же песочный, что на Map Builder: главная кнопка первого
+   и последнего экрана. (Год в надзаголовке остановки тоже был песочным;
+   годы убраны 9 декабря 2026.) Шапка общая с сайтом — белая. */
+:root{--accent:#E2B867}
+.intro .btn.solid, .outro .btn.solid{background:var(--accent); border-color:var(--accent); color:var(--navy)}
+.intro .btn.solid:hover, .outro .btn.solid:hover{filter:brightness(1.08)}
+
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="https://www.historica.org/blog">Blog</a>
+    <a href="https://www.historica.org/news">News</a>
+    <a href="https://www.historica.org/technology">Technology</a>
+    <a href="#" class="on">Maps</a>
+    <a href="../map-builder-new/index.html">Map Builder</a>
+    <a href="https://www.historica.org/about-us">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn" href="#">Make a Donation</a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="https://www.historica.org/blog">Blog</a>
+          <a href="https://www.historica.org/news">News</a>
+          <a href="https://www.historica.org/technology">Technology</a>
+          <a href="#" aria-current="page">Maps</a>
+          <a href="../map-builder-new/index.html">Map Builder</a>
+          <a href="https://www.historica.org/about-us">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="#">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="#">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+
+<section class="journey" id="journey">
+ <div class="stage">
+  <div class="frames" id="frames" role="img"
+       aria-label="Borders of Europe and the Middle East changing from 1000 to 1500"></div>
+  <picture>
+    <source media="(orientation: portrait)" srcset="media/frames/v_1500.jpg">
+    <img class="still" src="media/frames/w_1500.jpg" alt="">
+  </picture>
+  <div class="year" id="year" aria-hidden="true"><span id="bYear">1000</span></div>
+ </div>
+
+ <div class="layers">
+  <!-- Отрезок первого экрана: пока его проходят (руками или ▶),
+       год идёт 1000 → 1250, а текст стоит на месте. -->
+  <div class="intro-track" data-year="1500">
+   <div class="intro-pin">
+    <div class="intro">
+      <h1>6,000 years of history</h1>
+      <p>An interactive world map from 4000&nbsp;BC to 2000&nbsp;CE.
+         Move through time and watch borders change.</p>
+      <div class="actions">
+        <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+        <a class="btn scroll-cue" href="#stop-1">Scroll to travel <i></i></a>
+      </div>
+    </div>
+   </div>
+  </div>
+
+  <div class="gap" style="--h:10vh"></div>  <!-- дальше год стоит на 1500: только зазор между сценами -->
+
+  <!-- Вариант В (Андрей и Аня, 6 декабря 2026): границы меняются только
+       на первом экране, как заставка 1000 → 1500. Дальше время стоит,
+       карта уходит в тень, прокрутка листает только блоки. Поэтому у всех
+       остановок data-year 1500. Годы из надзаголовков убраны 9 декабря 2026:
+       остались от версии, где у каждого экрана был свой год, и рядом
+       с картой на 1500 сбивали. В надзаголовке — только название функции.
+       Остановка: data-year — год, на котором замирает время.
+       Скриншот поиска пока старый (про христианство): про монголов
+       нужно снять заново с живой карты. -->
+  <section class="stop" id="stop-1" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <div class="stop-kicker">Search</div>
+        <h2>Ask the map</h2>
+        <p>Ask in plain language or type a name, then jump straight to it on the map.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>Filter by country, tribe, province, place or event</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/></svg>Search the current view or the whole world</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Results link to Wikipedia</li>
+        </ul>
+      </div>
+      <div class="shot"><span class="pic"><img src="media/features/search.jpg" alt="Search panel: results for Mongol invasion of Europe, 1250"></span></div>
+    </div>
+  </section>
+
+  <div class="gap" style="--h:10vh"></div>
+
+  <section class="stop" id="stop-2" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <div class="stop-kicker">Events</div>
+        <h2>Follow wars and battles</h2>
+        <p>See events on the map and on a timeline, from a whole war down to a single battle.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="7" height="5" rx="1"/><path d="M7 9v8.5h5.5M7 13h5.5"/><rect x="12.5" y="11" width="8" height="4" rx="1"/><rect x="12.5" y="15.5" width="8" height="4" rx="1"/></svg>Expand major events into smaller ones</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/></svg>Sort by date or importance</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5 9 4l6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Show any event on the map</li>
+        </ul>
+      </div>
+      <div class="shot"><span class="pic"><img src="media/features/events.jpg" alt="Events panel: Ottoman Wars in Europe with nested events and a timeline"></span></div>
+    </div>
+  </section>
+
+  <div class="gap" style="--h:10vh"></div>
+
+  <section class="stop" id="stop-3" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <div class="stop-kicker">Provinces &amp; cities</div>
+        <h2>See history up close</h2>
+        <p>Provinces, regions and 67,369 towns, each placed in time and linked to its source.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></svg>Turn layers on and off</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.8-4.8M11 8.5v5M8.5 11h5"/></svg>Example: Central Europe in 1500</li>
+        </ul>
+      </div>
+      <div class="shot"><span class="pic"><img src="media/features/provinces.jpg" alt="Layers panel and the province of Bohemia, Central Europe in 1500"></span></div>
+    </div>
+  </section>
+
+  <div class="gap" style="--h:10vh"></div>  <!-- год стоит (1500): только зазор между сценами -->
+
+  <!-- Что дальше — тоже остановка: будущие слои показаны там, где они
+       и появятся, — в панели слоёв карты, той же, что в прототипе.
+       Три нынешних слоя включены и щёлкаются, новые помечены «Soon». -->
+  <section class="stop news" id="stop-next" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <div class="stop-kicker">New layers</div>
+        <h2>Four new layers are on the way</h2>
+        <p>Soon this map will also show epidemics, languages, religion and dynasties, at any date.</p>
+        <div class="actions">
+          <a class="btn follow" href="https://www.linkedin.com/company/historica-foundation/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>Follow on LinkedIn</a>
+        </div>
+      </div>
+      <div class="shot next">
+        <div class="next-in">
+          <div class="fut">
+            <div><div class="fut-top"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 7V3.5M12 20.5V17M7 12H3.5M20.5 12H17M8.5 8.5 6 6M18 18l-2.5-2.5M8.5 15.5 6 18M18 6l-2.5 2.5"/><circle cx="10.5" cy="11" r="0.8"/><circle cx="13.5" cy="13.2" r="0.8"/></svg><i><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3.2V6l1.8 1.3"/></svg>In development</i></div><b>Epidemics</b><span>Where plague and other outbreaks spread, year by year</span></div>
+            <div><div class="fut-top"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h10v7.5H8L5 15v-2.5H3.5z"/><path d="M16.5 9h4v7.5H19V19l-3-2.5h-5.5v-1.5"/></svg><i><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3.2V6l1.8 1.3"/></svg>In development</i></div><b>Languages</b><span>Which languages were spoken where</span></div>
+            <div><div class="fut-top"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 8.5H4z"/><path d="M3.5 20.5h17M6.5 11v6.5M10.5 11v6.5M13.5 11v6.5M17.5 11v6.5M5 17.5h14"/></svg><i><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3.2V6l1.8 1.3"/></svg>In development</i></div><b>Religion</b><span>How faiths spread across the land</span></div>
+            <div><div class="fut-top"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17.5 3 7.5l5 4 4-6.5 4 6.5 5-4-1 10z"/><path d="M4 20.5h16"/></svg><i><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3.2V6l1.8 1.3"/></svg>In development</i></div><b>Rulers &amp; dynasties</b><span>Who ruled each country, and when</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="gap" style="--h:10vh"></div>  <!-- год стоит (1500): только зазор между сценами -->
+
+  <!-- Отзыв — тоже остановка на карте: время стоит на 1500.
+       Раньше он был отдельным блоком на пустом фоне после карты — выглядел
+       оторванным. Теперь страница до конца остаётся одной сценой. -->
+  <section class="stop" id="stop-4" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <div class="stop-kicker">Feedback</div>
+        <h2>Spotted a mistake?</h2>
+        <p>Tell us right from the map. Every report makes the next version more accurate.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4.5M5 4.5h11l-2 4 2 4H5"/></svg>Data error, bug or suggestion</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 15.5-5-4.5-8.5 8"/></svg>Attach a screenshot</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>We add the date, view and layers for you</li>
+        </ul>
+      </div>
+      <div class="shot"><span class="pic"><img src="media/features/feedback.jpg" alt="Send feedback form with a snapshot, date, view and layers attached"></span></div>
+    </div>
+  </section>
+
+  <div class="gap" style="--h:10vh"></div>  <!-- год стоит (1500): только зазор между сценами -->
+
+  <!-- Последний экран — над той же картой, на той же левой линии, что первый. -->
+  <section class="stop outro" id="stop-5" data-year="1500">
+    <div class="stop-in">
+      <div class="stop-text">
+        <h2>Your turn to travel</h2>
+        <p>Pick any year from 4000&nbsp;BC to 2000&nbsp;CE and see the world as it was.</p>
+        <div class="actions">
+          <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+        </div>
+      </div>
+    </div>
+  </section>
+ </div>
+</section>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="https://www.historica.org/blog">Blog</a>
+      <a href="https://www.historica.org/news">News</a>
+      <a href="https://www.historica.org/technology">Technology</a>
+      <a href="https://www.historica.org/about-us">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="#">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2025 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+/* Карта — 11 кадров 1000…1500 через 50 лет (media/frames, снимаются по
+   tools/README.md). Одно число pos — положение на шкале в кадрах, дробное:
+   2.5 — середина перехода 1100 → 1150. Из него рисуются и карта (кадр 2
+   под кадром 3 на 50%), и маркер, и год в плашке. Разойтись им нечем.
+   Месяца нет: данные сняты раз в 50 лет. */
+var Y0 = 1000, Y1 = 1500, STEP = 50;
+var LAST = (Y1 - Y0) / STEP;
+
+var framesEl = document.getElementById("frames");
+var bYear = document.getElementById("bYear");
+
+/* широкий набор или вертикальный — по форме экрана */
+var imgs = [], set = "";
+function loadFrames(){
+  var want = innerHeight > innerWidth ? "v" : "w";
+  if(want === set) return;
+  set = want;
+  if(!imgs.length){
+    for(var i = 0; i <= LAST; i++){ var im = document.createElement("img"); im.alt = ""; im.decoding = "async"; framesEl.appendChild(im); imgs.push(im); }
+  }
+  imgs.forEach(function(im, i){ im.src = media("media/frames/" + set + "_" + (Y0 + i * STEP) + ".jpg"); });
+}
+/* Файл для пересылки (tools/build_single.py) кладёт картинки внутрь страницы
+   в window.MEDIA. Здесь страница обычная — берём из папки media/. */
+function media(p){ return (window.MEDIA && window.MEDIA[p]) || p; }
+
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+var pos = 0;
+/* Кадры не смешиваются весь отрезок. Раньше кадр 1300 гас под 1350 на всём
+   пути между ними, и на середине (1328) карта была двумя картами сразу:
+   двойные подписи, двойные границы, «каша» (Андрей, 6 декабря 2026).
+   Теперь кадр стоит чистым почти весь отрезок, а смена — короткая,
+   BLEND от шага посередине. Год в плашке при этом считает подряд. */
+var BLEND = 0.16;
+function mix(f){
+  var t = clamp((f - 0.5) / BLEND + 0.5, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+/* Остановился посреди смены — кадр досаживается на ближайший целиком,
+   чтобы стоящая карта никогда не была двумя картами. */
+var shownI = -1, shownB = 0, lastPos = -1, idleT = 0;
+function render(dt){
+  var i = Math.floor(pos), fr = pos - i;
+  if(pos !== lastPos){ lastPos = pos; idleT = 0; } else idleT += dt || 0;
+  var moving = idleT < 0.15;
+  var want = moving ? mix(fr) : (fr < 0.5 ? 0 : 1);
+  if(i !== shownI || moving || !dt){ shownI = i; shownB = want; }
+  else shownB += (want - shownB) * (1 - Math.exp(-dt / 0.12));
+  var f = shownB;
+  for(var k = 0; k < imgs.length; k++){
+    imgs[k].style.opacity = k === i ? 1 : (k === i + 1 ? f : 0);
+  }
+  var y = Math.round(Y0 + pos * STEP);
+  bYear.textContent = y;
+}
+
+/* ---------- одна ось: место на странице — это год ----------
+   Вся страница — одна шкала, как дорожка в монтажке. Год всегда считается
+   из прокрутки, и только из неё. Прокрутка — перемотка, ▶ — воспроизведение,
+   маркер — плейхед, стрелки — шаг к соседней остановке. Всё это разные
+   способы двигать одно и то же место, поэтому разойтись или поехать
+   назад время не может. Решено 4 декабря 2026: «всё должно быть одним целым».
+
+   Путь размечен пустыми блоками в .layers: отрезок первого экрана
+   (год 1000 → 1250, первый экран на сцене), остановки (год стоит, на сцене
+   её текст и скриншот) и переезды .gap (год идёт к следующей остановке,
+   сцена пустая — видна только карта). Отрезок блока на оси — пока его
+   верх и низ проходят середину экрана. */
+var SMOOTH = 0.35;      // секунд: так год догоняет рывки колёсика
+var keys = [];          // [{s, y}], s — scrollY
+var rests = [];         // точки, где плейхед останавливается
+var ranges = [];        // [{scene, a, b}] — где какая сцена на экране
+function absTop(el){ return el.getBoundingClientRect().top + scrollY; }
+
+/* Текст и скриншоты переезжают на закреплённую сцену (один раз, при загрузке). */
+var scenes = [];
+(function makeScenes(){
+  var box = document.createElement("div"); box.className = "scenes";
+  document.querySelector(".stage").appendChild(box);
+  var intro = document.querySelector(".intro");
+  intro.classList.add("scene"); box.appendChild(intro);
+  document.querySelector(".intro-track")._scene = intro;
+  document.querySelectorAll(".layers > .stop").forEach(function(el){
+    var s = el.querySelector(".stop-in");
+    s.classList.add("scene");
+    if(el.classList.contains("outro")) s.classList.add("outro");
+    if(el.classList.contains("news")) s.classList.add("news");
+    box.appendChild(s); el._scene = s; s._stop = el;
+  });
+  scenes = [].slice.call(box.querySelectorAll(".scene"));
+  scenes.forEach(function(s){
+    var items = s === intro ? [].slice.call(s.children) : [].slice.call(s.querySelectorAll(".stop-text > *"));
+    items.forEach(function(it, i){ it.classList.add("t"); it.style.setProperty("--d", (i * 70) + "ms"); });
+    var shot = s.querySelector(".shot"); if(shot) shot.style.setProperty("--d", "140ms");
+    if(s.querySelector(".pic, .next-in")){ s.classList.add("two"); s._stop.classList.add("two"); }
+    s.classList.add("future");
+  });
+})();
+
+function buildKeys(){
+  var half = innerHeight / 2, y = Y0;
+  keys = []; rests = [0]; ranges = [];
+  document.querySelectorAll(".layers > .intro-track, .layers > .gap, .layers > .stop").forEach(function(el){
+    var a = Math.max(0, absTop(el) - half), b = absTop(el) + el.offsetHeight - half;
+    if(el.classList.contains("intro-track")){
+      keys.push({s: a, y: y}); y = +el.dataset.year; keys.push({s: b, y: y});
+      ranges.push({scene: el._scene, a: a, b: b});
+      rests.push(Math.floor(b));               // ▶ при загрузке доигрывает сюда — год ровно конечный
+    }else if(el.classList.contains("stop")){
+      y = +el.dataset.year;
+      keys.push({s: a, y: y}); keys.push({s: b, y: y});
+      ranges.push({scene: el._scene, a: a, b: b});
+      if(twoSteps() && el.classList.contains("two")){
+        rests.push(Math.round(a + (b - a) * 0.2)); rests.push(Math.round(a + (b - a) * 0.7));
+      }else rests.push(Math.round(a + (b - a) * 0.35));
+    }
+    // .gap: опорных точек не нужно — год идёт между соседними сам
+  });
+  ranges[ranges.length - 1].b = Infinity;     // последняя сцена стоит до самого подвала
+  current = -2;                                // пересчитать сцены
+  /* Скриншот второго шага встаёт под заголовок: его высота зависит от
+     переносов, поэтому линию считаем, а не задаём числом. */
+  scenes.forEach(function(sc){
+    var h = sc.querySelector(".stop-text h2"); if(!h || !sc.classList.contains("two")) return;
+    sc.style.setProperty("--shot-top", (h.offsetTop + h.offsetHeight + 24) + "px");
+  });
+}
+/* Два шага на остановке — только на телефоне стоя (та же граница, что в CSS). */
+var phoneMQ = matchMedia("(max-width: 560px)");
+function twoSteps(){ return phoneMQ.matches; }
+
+/* Какая сцена на экране. Классы меняются, только когда сцена сменилась:
+   анимацию дальше ведёт CSS, как Smart Animate между двумя кадрами. */
+var current = -2;
+var stageEl = document.querySelector(".stage");
+function setScenes(){
+  var s = scrollY, on = -1;
+  for(var i = 0; i < ranges.length; i++){ if(s >= ranges[i].a && s <= ranges[i].b){ on = i; break; } }
+  if(on >= 0){
+    var r0 = ranges[on];
+    r0.scene.classList.toggle("step2", twoSteps() && r0.scene.classList.contains("two") && s > r0.a + (r0.b - r0.a) * 0.45);
+  }
+  stageEl.classList.toggle("calm", on >= 0 && ranges[on].scene.classList.contains("news"));
+  stageEl.classList.toggle("rest", s > ranges[0].b);   // заставка кончилась
+  if(on === current) return;
+  current = on;
+  ranges.forEach(function(r, i){
+    var past = on === -1 ? s > r.b : i < on;
+    r.scene.classList.toggle("on", i === on);
+    r.scene.classList.toggle("past", i !== on && past);
+    r.scene.classList.toggle("future", i !== on && !past);
+  });
+}
+/* Время идёт ровно: 50 лет на 22% высоты экрана везде — на первом экране
+   и на переездах (.gap подогнаны под это). Раньше переезд 1250 → 1450 был
+   вдвое короче первого экрана, да ещё с разгоном в середине: четыре кадра
+   карты проскакивали за один толчок — «очень быстро перелистывается». */
+function ease(t){ return t; }
+function yearAtScroll(s){
+  var k = keys;
+  if(s <= k[0].s) return k[0].y;
+  for(var i = 1; i < k.length; i++){
+    if(s <= k[i].s){
+      var a = k[i-1].y, b = k[i].y;
+      return a + (b - a) * ease((s - k[i-1].s) / (k[i].s - k[i-1].s));
+    }
+  }
+  return k[k.length - 1].y;
+}
+/* обратное: на какую прокрутку встать, чтобы был этот год */
+function scrollForYear(y){
+  var k = keys;
+  if(y <= k[0].y) return 0;
+  for(var i = 1; i < k.length; i++){
+    var a = k[i-1].y, b = k[i].y;
+    if(b > a && y >= a && y <= b){
+      var t = (y - a) / (b - a), lo = 0, hi = 1;  // ease обратим бисекцией
+      for(var n = 0; n < 24; n++){ var m = (lo + hi) / 2; if(ease(m) < t) lo = m; else hi = m; }
+      return k[i-1].s + (k[i].s - k[i-1].s) * lo;
+    }
+  }
+  return k[k.length - 1].s;
+}
+
+/* ---------- плейхед ----------
+   ▶ ведёт страницу к следующей точке остановки и встаёт там.
+   Скорость — 50 лет в секунду (PERIOD), как было у первого экрана;
+   отрезок, где год стоит, проходится за HOLD_PASS. */
+var PERIOD = 0.7;       // секунд на 50 лет: заставка 1000 → 1500 идёт 7 с
+var HOLD_PASS = 0.9;    // секунд на проход через остановку без смены года
+var anim = null;        // {from, to, t0, dur}
+var dragging = false;   // драга больше нет (шкалу убрали); оставлено, чтобы не трогать часы
+
+function goTo(s, then){
+  var from = scrollY, dy = Math.abs(yearAtScroll(s) - yearAtScroll(from));
+  var dur = Math.max(0.6, dy / STEP * PERIOD + (dy === 0 ? HOLD_PASS : 0));
+  anim = {from: from, to: s, t0: performance.now(), dur: dur * 1000, then: then};
+}
+function stop(){ anim = null; }
+function nextRest(d){
+  var cur = scrollY;
+  return d > 0 ? rests.find(function(s){ return s > cur + 4; })
+               : rests.slice().reverse().find(function(s){ return s < cur - 4; });
+}
+
+/* часы: одни на всё */
+var last = 0;
+function tick(now){
+  var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+  if(anim){
+    var t = Math.min(1, (now - anim.t0) / anim.dur);
+    scrollTo(0, anim.from + (anim.to - anim.from) * t);
+    if(t >= 1){ var then = anim.then; stop(); if(then) then(); }
+  }
+  smoothStep(dt);
+  var target = clamp((yearAtScroll(scrollY) - Y0) / STEP, 0, LAST);
+  /* Год догоняет прокрутку мягко — на случай рывков, которые прошли мимо
+     плавной прокрутки (полоса прокрутки, клавиши). Плейхед, драг и плавная
+     прокрутка и так ведут страницу ровно — там второе сглаживание дало бы отставание. */
+  if(anim || dragging || smooth.to != null) pos = target;
+  else {
+    var k = 1 - Math.exp(-dt / SMOOTH);
+    pos = Math.abs(target - pos) < 0.0005 ? target : pos + (target - pos) * k;
+  }
+  render(dt);
+  setScenes();
+  requestAnimationFrame(tick);
+}
+
+
+/* Человек взялся за страницу сам — воспроизведение останавливается,
+   как в монтажке, когда хватаешь плейхед. */
+addEventListener("touchstart", stop, {passive: true});
+
+/* ---------- плавная прокрутка ----------
+   Колесо и тачпад не двигают страницу сами: каждый толчок сдвигает цель
+   (smooth.to), а страница доезжает до неё мягко, с затуханием (EASE_T),
+   как в Lenis. Рывки колёсика превращаются в ровное движение, тачпад
+   перестаёт «улетать». Привязки к остановкам нет: где отпустил, там и стоит
+   (Андрей, 4 декабря 2026: «не надо было привязывать тачпад» — шаг
+   на остановку за свайп убран).
+   На телефоне прокрутка пальцем своя, родная — её не трогаем. */
+var EASE_T = 0.16;      // секунд: за столько страница проходит ~63% пути до цели
+var WHEEL = 0.85;       // доля толчка — чуть медленнее родной, путь длинный
+var smooth = {to: null, at: 0};
+/* Упор на остановках (6 декабря 2026). Инерция тачпада одним свайпом
+   пролетала остановку целиком: Аня — «иногда слишком быстро, через одну».
+   Привязки по-прежнему нет: где отпустил, там и стоит. Но дальше точки
+   остановки один жест не уводит: страница встаёт на ней, хвост инерции
+   гасится. Чтобы ехать дальше — следующий жест: пауза в колесе дольше
+   GATE_QUIET или новый толчок (дельта снова растёт, а инерция только затухает). */
+var GATE_QUIET = 220;   // мс без событий колеса — жест кончился
+var gate = null;        // {dir} — упёрлись в остановку, ждём новый жест
+var lastWheelT = 0, lastWheelAbs = 0;
+var autoNudge = 0;      // мелкие толчки колеса во время заставки
+var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function maxScroll(){ return document.documentElement.scrollHeight - innerHeight; }
+addEventListener("wheel", function(e){
+  if(REDUCED || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // щипок и горизонталь — не наше
+  e.preventDefault();
+  var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  /* Заставка идёт сама. Случайное касание тачпада её больше не обрывает
+     посередине (раньше страница так и замирала на полпути, 6 декабря 2026):
+     мелочь копится и не считается. Толчок вперёд — сразу к первому блоку,
+     назад — заставка останавливается и прокрутка своя. */
+  if(anim && anim.auto){
+    autoNudge += dy;
+    if(Math.abs(autoNudge) < 30) return;
+    var fwd = autoNudge > 0; autoNudge = 0;
+    if(fwd){ if(anim.to !== rests[2]){ goTo(rests[2]); anim.auto = true; } return; }
+  }
+  stop();
+  var now = performance.now(), abs = Math.abs(dy), dir = dy > 0 ? 1 : -1;
+  var fresh = now - lastWheelT > GATE_QUIET || abs > lastWheelAbs * 1.6 + 4;
+  lastWheelT = now; lastWheelAbs = abs;
+  if(gate && (fresh || dir !== gate.dir)) gate = null;
+  if(gate || !dy) return;                       // хвост того же жеста — стоим
+  if(smooth.to == null) smooth.at = smooth.to = scrollY;
+  var from = smooth.to, to = clamp(from + dy * WHEEL, 0, maxScroll());
+  /* ближайшая остановка по ходу движения; верх страницы не в счёт */
+  var r = dir > 0 ? rests.find(function(x){ return x > 0 && x > from + 1; })
+                  : rests.slice().reverse().find(function(x){ return x > 0 && x < from - 1; });
+  if(r != null && (dir > 0 ? to >= r : to <= r)){ to = r; gate = {dir: dir}; }
+  smooth.to = to;
+}, {passive: false});
+/* шаг плавной прокрутки — из общих часов tick() */
+function smoothStep(dt){
+  if(smooth.to == null) return;
+  if(anim || dragging || Math.abs(scrollY - Math.round(smooth.at)) > 2){ smooth.to = null; return; } // страницу взял кто-то другой
+  smooth.at += (smooth.to - smooth.at) * (1 - Math.exp(-dt / EASE_T));
+  if(Math.abs(smooth.to - smooth.at) < 0.5){ smooth.at = smooth.to; scrollTo(0, smooth.at); smooth.to = null; return; }
+  scrollTo(0, smooth.at);
+}
+addEventListener("keydown", function(e){
+  if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].indexOf(e.key) >= 0) stop();
+});
+
+/* шаг к соседней точке остановки — для «Scroll to travel» */
+function stepBy(d){ var s = nextRest(d); if(s != null) goTo(s); }
+/* «Scroll to travel» — то же воспроизведение */
+document.querySelector(".scroll-cue").addEventListener("click", function(e){ e.preventDefault(); stop(); stepBy(1); });
+
+
+loadFrames();
+buildKeys();
+pos = clamp((yearAtScroll(scrollY) - Y0) / STEP, 0, LAST);
+render();
+/* При загрузке вверху плейхед сам проигрывает заставку, 1000 → 1500,
+   и после паузы переходит к первой остановке («Ask the map»): раньше он
+   вставал на 1250 под первым экраном, и следующий шаг надо было угадать
+   (Андрей, 6 декабря 2026). Если человек тронул страницу — дальше не ведём.
+   При «уменьшить движение» — ничего не проигрывается. */
+function menuOpen(){ return !!document.querySelector(".site-head details[open]"); }
+var INTRO_PAUSE = 1400; // мс на 1500 под первым экраном — дочитать заголовок
+if(scrollY < 2 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  setTimeout(function(){
+    if(scrollY >= 2 || menuOpen()) return; // открыли меню — тоже «тронули страницу»
+    goTo(rests[1], function(){
+      /* Дальше ведём, если человек всё ещё у конца заставки. Раньше хватало
+         сдвига на 4px — случайное касание тачпада, и страница вставала
+         на 1249 насовсем (Андрей, 6 декабря 2026). */
+      setTimeout(function(){
+        if(!anim && !menuOpen() && scrollY > rests[1] - 80 && scrollY < rests[2] - 4){ goTo(rests[2]); anim.auto = true; }
+      }, INTRO_PAUSE);
+    });
+    anim.auto = true;
+  }, 600);
+}
+requestAnimationFrame(tick);
+/* Меню шапки. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        stop(); // заставка не листает страницу под открытым меню
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\b(signed-in|guest-login)\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+/* высота подвала — для наезда подвала на карту (см. .site-foot в стилях) */
+var foot = document.querySelector(".site-foot");
+function footH(){ document.documentElement.style.setProperty("--foot-h", foot.offsetHeight + "px"); }
+footH();
+window.addEventListener("resize", function(){ footH(); loadFrames(); buildKeys(); render(); });
+window.addEventListener("load", function(){ footH(); buildKeys(); }); // скриншоты догрузились — высоты могли сдвинуться
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+</body>
+</html>

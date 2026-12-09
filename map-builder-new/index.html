@@ -1,0 +1,1946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Map Builder | Historica</title>
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else if(/[?&]login\b/.test(location.search)) document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@300;400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Шапка, подвал и токены — те же, что на странице Maps (maps-new/index.html).
+   Меняется только активная вкладка: здесь Map Builder. */
+/* Токены — те же, что в прототипе навигации (timeline_v2.html).
+   Страница говорит языком карты: панели #122C51 80% поверх изображения. */
+:root{
+  --panel: rgba(18,44,81,0.8);
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --text-glow: 0 1px 12px rgba(11,30,58,0.6);  /* тень под текстом на карте */
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+}
+/* Сетка сайта (historica.org, container-xlarge): колонка 1200, на 1440 поля по 120.
+   Уже 1264 поле не опускается ниже 32, на планшете 32, на телефоне 16.
+   --col — одна ширина текстовой колонки для первого экрана, остановок и финала.
+   --text-top — линия, с которой начинается текст на ВСЕХ сценах: раньше блок
+   центрировался по высоте, и верх надзаголовка прыгал от сцены к сцене на 74px.
+   Считается под самую высокую сцену (около 440): на 900 это 230, ниже 184 —
+   шапка 120 + 64 — не опускается.
+   Отступы — только ряд сайта: 16 / 32 / 40 / 48 / 64 / 80 (6 декабря 2026). */
+:root{
+  --pad: max(32px, calc((100vw - var(--container)) / 2));
+  --col: 560px;
+  --head: 120px;
+  --text-top: max(184px, calc((var(--stage) - 440px) / 2));
+}
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)} /* всё без своего стиля — Body */
+a{color:inherit}
+
+/* ---------- шапка сайта: прозрачная поверх карты ---------- */
+/* Шапка закреплена, как на живом сайте: ▶ сам ведёт страницу вниз,
+   и шапка не должна уезжать вместе с ней. */
+/* Размеры как на сайте: высота 120 (поля 32 + кнопка 48 + 32), колонка 1200,
+   логотип 44, ссылки плашками 12.8px на белом 15%. Углы — скруглённые 10,
+   как в карте, а не прямые, как на сайте: решение Андрея (6 декабря 2026).
+   Логотип был 56 — шире сайтового на четверть (232 против 185), шапка выходила
+   тяжёлой. Ссылки стояли через 8 и липли к логотипу; теперь, как на сайте,
+   через 16 и прижаты вправо к кнопкам — свободное место уходит между логотипом
+   и меню, а не размазывается по зазорам. */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный */
+  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — в меню профиля, а не в шапке и не в бургере */
+.signed-in .head-cta > .btn:not(.solid),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+:root{--screen:100vh}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+
+/* ---------- экраны страницы ----------
+   Каждый экран нарисован на 1440×900 (сетка сайта: 12 колонок по 78,
+   зазор 24, поля 120). Сцена 1440 стоит по центру окна, фон экрана
+   тянется во всю ширину. Телефон — следующая задача. */
+.scr{position:relative; height:900px; overflow:hidden; background:var(--deep)}
+.scr .in{position:absolute; top:0; bottom:0; left:50%; width:1440px; margin-left:-720px}
+/* фон как на главной historica.org: голубое свечение и зерно */
+.glow{position:absolute; inset:0; background:radial-gradient(circle at 50% 50%, rgba(117,205,227,.5), transparent 65%)}
+.noise{position:absolute; inset:0; background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center/cover; opacity:.1; pointer-events:none}
+
+/* ---------- 1. первый экран: билдер в работе (8 декабря 2026) ----------
+   Был коллаж из готовых карт (референс cosmos.so). Андрей, глазами нового
+   человека: «совсем непонятно, как это работает» — страница показывала только
+   результаты, сам билдер нигде. Теперь под заголовком — окно билдера, в нём
+   по кругу весь путь: год → Build → карта → клик по Вене → она османская → Publish.
+   Карты — настоящие снимки билдера (карта «Landing demo 1529» в аккаунте
+   Андрея, камера билдера 2×, обрезка 2400×1350; исходники в work/demo/).
+   Панели и кнопки поверх — свои, на токенах сайта: текст чёткий на любом
+   экране, курсора нет. Цвет интерфейса билдера (жёлтый) не переносим.
+   Сцена рисуется в размере --dw × 9/16 и масштабируется под ширину (--k). */
+.hero{position:relative; overflow:hidden; background:var(--deep); padding:calc(var(--head) + var(--s-40)) var(--pad) var(--s-80)}
+.hero-t{position:relative; max-width:880px; margin:0 auto; text-align:center}
+.hero-t h1{font:var(--ts-h1); text-wrap:balance}
+.hero-t p{margin:var(--s-24) auto 0; max-width:var(--col); font:var(--ts-lead); color:var(--text-2)}
+.hero-t .act{margin-top:var(--s-40); display:flex; gap:var(--s-16); justify-content:center}
+.dm-wrap{--dw:1040; position:relative; max-width:1040px; margin:var(--s-48) auto 0; aspect-ratio:16/9}
+.dm{position:absolute; left:0; top:0; width:calc(var(--dw) * 1px); height:calc(var(--dw) * 9px / 16);
+    transform-origin:0 0; transform:scale(var(--k, 1)); border-radius:var(--r-l); overflow:hidden;
+    border:1px solid var(--line); box-shadow:var(--shadow-l); background:var(--navy)}
+.dm .mp{position:absolute; inset:0; background:center / cover no-repeat}
+.dm .m0{background-image:var(--img-demo-0)}
+.dm .m1{background-image:var(--img-demo-1); clip-path:circle(0% at 50% 50%); transition:clip-path var(--dur-6) var(--ease)}
+.dm .m2{background-image:var(--img-demo-2); clip-path:circle(0% at 54.2% 53%); transition:clip-path var(--dur-6) var(--ease)}
+.dm[data-s="3"] .m1, .dm[data-s="4"] .m1, .dm[data-s="5"] .m1, .dm[data-s="6"] .m1{clip-path:circle(75% at 50% 50%)}
+.dm[data-s="5"] .m2, .dm[data-s="6"] .m2{clip-path:circle(80% at 54.2% 53%)}
+/* всё поверх карты — материал панели */
+.dm .pn, .dm .chip, .dm .yb, .dm .pop, .dm .toast{position:absolute; background:var(--panel);
+    -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); border:1px solid var(--line);
+    transition:opacity var(--dur-4) var(--ease), transform var(--dur-4) var(--ease-out)}
+/* панель Build слева: дата и кнопка */
+.dm .pn{left:20px; top:20px; width:236px; padding:var(--s-16); border-radius:var(--r-m)}
+.dm .pn .ov{opacity:var(--o-3)}
+.dm .fl{display:flex; align-items:center; justify-content:space-between; height:var(--ctl-s); margin-top:var(--s-8);
+    padding:0 var(--s-12); border-radius:var(--r-s); border:1px solid var(--line); font:var(--ts-small)}
+.dm .fl span{color:var(--text-2)}
+.dm .fl b{font:var(--ts-num); font-variant-numeric:tabular-nums}
+.dm .fl.on{border-color:var(--white)}
+.dm .fl b i{display:inline-block; width:2px; height:1em; margin-left:2px; vertical-align:-2px; background:var(--white); opacity:0}
+.dm .fl.on b i{animation:dm-caret 1s steps(1) infinite}
+@keyframes dm-caret{50%{opacity:1}}
+.dm .bt{display:flex; align-items:center; justify-content:center; gap:var(--s-8); height:var(--ctl-s); margin-top:var(--s-16);
+    border-radius:var(--r-m); background:var(--white); color:var(--navy); font:var(--ts-small-m); transition:transform var(--dur-2) var(--ease)}
+.dm .bar{height:3px; margin-top:var(--s-12); border-radius:var(--r-xs); background:var(--track); overflow:hidden}
+.dm .bar u{display:block; height:100%; width:0; background:var(--white)}
+.dm[data-s="2"] .bt{transform:scale(0.96)}
+.dm[data-s="2"] .bar u{width:100%; transition:width 1500ms linear}
+.dm[data-s="3"] .bar u, .dm[data-s="4"] .bar u, .dm[data-s="5"] .bar u, .dm[data-s="6"] .bar u{width:100%}
+/* после сборки панель уходит — смотреть на карту */
+.dm[data-s="4"] .pn, .dm[data-s="5"] .pn, .dm[data-s="6"] .pn{opacity:0; transform:translateX(-24px)}
+/* состояние справа сверху, как в билдере */
+.dm .chip{right:20px; top:20px; height:32px; padding:0 var(--s-12); border-radius:var(--r-pill); display:flex; align-items:center; gap:var(--s-8); font:var(--ts-caption)}
+.dm .chip i{width:8px; height:8px; border-radius:var(--r-round); border:1.5px solid var(--white)}
+.dm .chip.ok i{background:var(--white)}
+/* год карты — плашка, как «Year 1529» у билдера */
+.dm .yb{left:50%; top:20px; height:32px; padding:0 var(--s-12); border-radius:var(--r-m); display:flex; align-items:center;
+    font:var(--ts-num); font-variant-numeric:tabular-nums; opacity:0; transform:translate(-50%, -8px)}
+.dm[data-s="3"] .yb, .dm[data-s="4"] .yb, .dm[data-s="5"] .yb, .dm[data-s="6"] .yb{opacity:1; transform:translate(-50%, 0)}
+/* клик по Вене: кольцо и окно государства */
+.dm .ring{position:absolute; left:54.2%; top:53%; width:28px; height:28px; margin:-14px 0 0 -14px; border-radius:var(--r-round);
+    border:2px solid var(--white); box-shadow:var(--marker-ring); opacity:0; transform:scale(.4);
+    transition:opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease-out)}
+.dm[data-s="4"] .ring, .dm[data-s="5"] .ring{opacity:1; transform:scale(1)}
+.dm[data-s="4"] .ring{animation:dm-ping 1.4s var(--ease) infinite}
+@keyframes dm-ping{0%{box-shadow:var(--marker-ring), 0 0 0 0 rgba(255,255,255,.6)} 100%{box-shadow:var(--marker-ring), 0 0 0 16px rgba(255,255,255,0)}}
+.dm .pop{left:calc(54.2% + 28px); top:calc(53% - 92px); width:248px; padding:var(--s-12) var(--s-16); border-radius:var(--r-m);
+    opacity:0; transform:translateY(8px); pointer-events:none}
+.dm[data-s="4"] .pop, .dm[data-s="5"] .pop{opacity:1; transform:none}
+.dm .pop .ov{opacity:var(--o-3)}
+.dm .pop b{display:block; margin-top:var(--s-4); font:var(--ts-label)}
+.dm .pop s{display:flex; justify-content:space-between; align-items:center; margin-top:var(--s-12); padding:var(--s-8) var(--s-12);
+    border-radius:var(--r-s); border:1px solid var(--line); text-decoration:none; font:var(--ts-caption)}
+.dm .pop s em{font-style:normal; color:var(--text-2)}
+.dm[data-s="4"] .pop s{border-color:var(--white)}
+.dm[data-s="5"] .pop s{background:var(--selected); color:var(--navy); border-color:transparent}
+.dm[data-s="5"] .pop s em{color:var(--navy)}
+/* Publish и подтверждение */
+.dm .pub{position:absolute; right:20px; bottom:20px; height:var(--ctl-s); padding:0 var(--s-24); border-radius:var(--r-m);
+    display:flex; align-items:center; background:var(--white); color:var(--navy); font:var(--ts-small-m);
+    opacity:0; transform:translateY(8px); transition:opacity var(--dur-4) var(--ease), transform var(--dur-2) var(--ease)}
+.dm[data-s="5"] .pub, .dm[data-s="6"] .pub{opacity:1; transform:none}
+.dm[data-s="6"] .pub{transform:scale(0.96)}
+.dm .toast{right:20px; bottom:72px; height:var(--ctl-s); padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center; gap:var(--s-8);
+    font:var(--ts-small); opacity:0; transform:translateY(8px)}
+.dm[data-s="6"] .toast{opacity:1; transform:none}
+/* затухание перед новым кругом */
+.dm::after{content:""; position:absolute; inset:0; background:var(--deep); opacity:0; pointer-events:none; transition:opacity var(--dur-4) var(--ease)}
+.dm.out::after{opacity:1}
+.dm.nt, .dm.nt *, .dm.nt::after, .dm-ctl.nt *, .dm-ctl.nt li::before{transition:none !important}
+/* пауза: автодвижение дольше 5 секунд должно останавливаться */
+/* строка под окном: пауза и шаги-отрезки, как у плеера (8 декабря 2026; было — номера в кружках) */
+.dm-ctl{max-width:1040px; margin:var(--s-16) auto 0; display:flex; align-items:center; gap:var(--s-16)}
+.dm-ctl .pz{flex:none; width:var(--ctl-s); height:var(--ctl-s); border-radius:var(--r-round);
+    display:flex; align-items:center; justify-content:center; background:var(--glass); border:1px solid var(--glass-stroke); color:var(--white); cursor:pointer}
+.dm-ctl .pz svg{width:var(--icon-s); height:var(--icon-s)}
+.dm-ctl .pz[hidden]{display:none}
+.dm-ctl .pz .i-play, .dm-ctl.paused .pz .i-pause{display:none}
+.dm-ctl.paused .pz .i-play{display:block}
+.dm-steps{flex:1; min-width:0; margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--s-8)}
+.dm-steps li{position:relative; padding-top:var(--s-12); font:var(--ts-small); color:var(--text-3); white-space:nowrap;
+    transition:color var(--dur-3) var(--ease)}
+.dm-steps li::before{content:""; position:absolute; left:0; right:0; top:0; height:2px; border-radius:1px; background:var(--line);
+    transition:background var(--dur-3) var(--ease)}
+.dm-steps li.done::before{background:var(--stroke)}
+.dm-steps li.on{color:var(--white)}
+.dm-steps li.on::before{background:var(--white)}
+
+/* ---------- 1б. Open maps: топ открытых карт сразу под первым экраном (8 декабря 2026) ----------
+   Андрей: сначала показать работы, потом — что умеет билдер. Первый экран
+   больше не галерея, галерея — здесь: ровная сетка, у карт есть порядок.
+   Обычный поток страницы, не сцена 1440×900: колонка 1200, поля --pad.
+   Первая карта крупнее (6 колонок на 2 ряда), остальные — по 3 колонки.
+   Вкладки: Most liked и New (без номеров) — как сортировка в живом Open maps;
+   просмотров у карт нет (builder-audit.md, 8 декабря 2026).
+   Номер — белый на панели, не красный: красный только у маркера времени.
+   Цифры лайков — заглушки прототипа. */
+.pop{position:relative; background:var(--deep); padding:var(--s-80) var(--pad); scroll-margin-top:calc(var(--head) - var(--s-80))}
+.pop-in{max-width:var(--container); margin:0 auto}
+.pop-h{display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s-32)}
+.pop-h h2{margin-top:var(--s-16); font:var(--ts-h2)}
+.pop-h p{margin-top:var(--s-16); max-width:var(--col); font:var(--ts-lead); color:var(--text-2)}
+.pop-h .btn{flex:none}
+.tabs{margin-top:var(--s-40); display:inline-flex; gap:var(--s-4); padding:var(--s-4); border-radius:var(--r-l);
+      background:var(--glass); border:1px solid var(--line)}
+.tabs button{height:var(--ctl-s); padding:0 var(--s-16); border:0; border-radius:var(--r-s); background:none;
+      color:var(--white); font:var(--ts-small-m); cursor:pointer; transition:background var(--dur-2) var(--ease)}
+.tabs button:hover{background:var(--hover)}
+.tabs button[aria-selected="true"]{background:var(--selected); color:var(--navy)}
+.tabs button:active{transform:scale(0.98)}
+.pop-g{margin-top:var(--s-32); display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--s-24)}
+.pc{display:flex; flex-direction:column; text-decoration:none; color:inherit; min-width:0}
+.pc .im{position:relative; aspect-ratio:3/2; border-radius:var(--r-l); background:center/cover var(--navy);
+      border:1px solid var(--line); box-shadow:var(--shadow-m);
+      transition:transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease), border-color var(--dur-3)}
+.pc:hover .im, .pc:focus-visible .im{transform:translateY(-4px); box-shadow:var(--shadow-l-hover); border-color:var(--stroke)}
+.pc:focus-visible{outline:none; box-shadow:none}
+.pc:focus-visible .im{outline:var(--focus); outline-offset:2px}
+.pc b{display:block; margin-top:var(--s-12); font:var(--ts-label); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pc .meta{margin-top:var(--s-4); font:var(--ts-small); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pc .rk{position:absolute; left:var(--s-12); top:var(--s-12); min-width:var(--icon-l); height:var(--icon-l); padding:0 var(--s-8);
+      border-radius:var(--r-s); display:flex; align-items:center; justify-content:center;
+      font:var(--ts-num); font-variant-numeric:tabular-nums;
+      background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+/* первая — крупная: два ряда, картинка тянется на всю высоту */
+.pc.big{grid-column:span 2; grid-row:span 2}
+.pc.big .im{flex:1; aspect-ratio:auto; min-height:0}
+.pc.big b{font:var(--ts-label-l)}
+.pc.big .rk{left:var(--s-16); top:var(--s-16)}
+.pop-g.fade .pc{opacity:0}
+.pop-g .pc{transition:opacity var(--dur-2) var(--ease)}
+/* Главная кнопка первого экрана (8 декабря 2026): регистрация в билдере закрыта,
+   гость на builder.historica.org упирается во вход. Гостю — Try Map Builder
+   в бесплатную версию /try, вошедшему — Open Map Builder в свой билдер. */
+.for-user{display:none !important}
+.signed-in .for-user{display:inline-flex !important}
+.signed-in .for-guest{display:none !important}
+/* ---------- 5. финал перед подвалом (8 декабря 2026): та же кнопка, что в первом экране ---------- */
+/* свечение экрана GIF гаснет книзу — иначе на стыке с финалом виден край */
+.gf .glow, .gf .noise{-webkit-mask-image:linear-gradient(#000 60%, transparent); mask-image:linear-gradient(#000 60%, transparent)}
+.end{position:relative; background:var(--deep); padding:var(--s-80) var(--pad)} /* фон как у экрана над ним: шва нет */
+.end-in{position:relative; max-width:var(--col); margin:0 auto; text-align:center}
+.end-in h2{font:var(--ts-h2); text-wrap:balance}
+.end-in p{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-2)}
+.end-in .act{margin-top:var(--s-32); display:flex; justify-content:center}
+.end-in .note{margin-top:var(--s-16); font:var(--ts-small)}
+.hero-t .note{margin-top:var(--s-16); font:var(--ts-small); color:var(--text-2); text-shadow:var(--text-glow)}
+
+/* Картинки, которые стоят на странице больше одного раза (первый экран, галерея,
+   её скрипт, How it works, шторка), — по одному адресу здесь. Сборка
+   (maps-new/tools/build_two.py) вшивает каждую ссылку на картинку отдельно: без этого
+   одна и та же карта легла бы в файл для пересылки два-три раза. */
+:root{
+  --img-mideast: url(work/gal/mideast_c.jpg);
+  --img-w1914: url(work/gal/w1914_c.jpg);
+  --img-tribes: url(work/gal/tribes_c.jpg);
+  --img-odyssey: url(work/gal/odyssey_c.jpg);
+  --img-german: url(work/gal/german_c.jpg);
+  --img-london: url(work/gal/london_c.jpg);
+  --img-ce741: url(work/gal/ce741_c.jpg);
+  --img-demo-0: url(media/demo-0-base.jpg);
+  --img-demo-1: url(media/demo-1-built.jpg);
+  --img-demo-2: url(media/demo-2-ottoman.jpg);
+  --img-area-0: url(media/area-0-base.jpg);
+  --img-area-1: url(media/area-1-built.jpg);
+  --img-rename: url(media/change-rename.jpg);
+  --img-sty-sat: url(media/style-satellite.jpg);
+  --img-sty-relief: url(media/style-relief.jpg);
+  --img-sty-bw: url(media/style-bluewhite.jpg);
+  --img-sty-night: url(media/style-night.jpg);
+  --img-sty-custom: url(media/style-custom.jpg);
+}
+
+/* ---------- 1в. Экраны функций: область, история, вид (8 декабря 2026) ----------
+   Андрей: «основные функции разделить на несколько экранов и видео их показать».
+   Первый экран — обзор всего пути; здесь каждая функция крупно и отдельно.
+   Ролики — те же настоящие снимки билдера (карта «Landing demo 1529», тот же
+   кадр, что в первом экране), панели поверх — свои, курсора нет.
+   Раскладка в потоке страницы: текст 4 колонки, ролик 8; стороны чередуются.
+   Ролик рисуется в --dw × 9/16 и масштабируется (--k), как сцена первого экрана.
+   Шаги — data-s, длительности — data-plan; крутится, только пока виден. */
+.ft{position:relative; background:var(--deep); padding:var(--s-80) var(--pad); scroll-margin-top:var(--head)}
+.ft-in{max-width:var(--container); margin:0 auto; display:grid; grid-template-columns:minmax(0, 4fr) minmax(0, 8fr); gap:var(--s-48); align-items:center}
+.ft.rev .ft-in{grid-template-columns:minmax(0, 8fr) minmax(0, 4fr)}
+.ft.rev .ft-tx{order:2}
+.ft-tx h2{margin-top:var(--s-16); font:var(--ts-h2); text-wrap:balance}
+.ft-tx p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2)}
+.ft-tx ul{margin-top:var(--s-24); padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--s-12)}
+.ft-tx li{position:relative; padding-left:var(--s-24); font:var(--ts-body); color:var(--text-2)}
+.ft-tx li::before{content:""; position:absolute; left:var(--s-4); top:.6em; width:6px; height:6px; border-radius:var(--r-round); background:var(--white)}
+.ft-tx li b{color:var(--white); font-weight:500}
+
+.fv-wrap{--dw:800; --in:24px; position:relative; aspect-ratio:16/9} /* --in: от края ролика до панелей — один для всех */
+.fv{position:absolute; left:0; top:0; width:calc(var(--dw) * 1px); height:calc(var(--dw) * 9px / 16);
+    transform-origin:0 0; transform:scale(var(--k, 1)); border-radius:var(--r-l); overflow:hidden;
+    border:1px solid var(--line); box-shadow:var(--shadow-l); background:var(--navy)}
+.fv .mp{position:absolute; inset:0; background:center / cover no-repeat}
+.fv .pl, .fv .tag{position:absolute; background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+    border:1px solid var(--line); border-radius:var(--r-m); transition:opacity var(--dur-4) var(--ease), transform var(--dur-4) var(--ease-out)}
+.fv .pl{padding:var(--s-16)}
+.fv .pl .ov{opacity:var(--o-3)}
+.fv .rw{position:relative; display:flex; align-items:center; justify-content:space-between; gap:var(--s-12); height:var(--s-32); margin-top:var(--s-8);
+    padding:0 var(--s-12); border-radius:var(--r-s); border:1px solid var(--line); font:var(--ts-caption); transition:border-color var(--dur-3) var(--ease)}
+.fv .rw span{color:var(--text-2); white-space:nowrap}
+.fv .rw b{font:var(--ts-small-m); font-variant-numeric:tabular-nums; white-space:nowrap}
+.fv .bt{position:relative; display:flex; align-items:center; justify-content:center; height:var(--s-32); margin-top:var(--s-12); border-radius:var(--r-s);
+    background:var(--white); color:var(--navy); font:var(--ts-caption); font-weight:500; transition:transform var(--dur-2) var(--ease)}
+.fv .tag{right:var(--in); top:var(--in); height:28px; padding:0 var(--s-12); border-radius:var(--r-pill); display:flex; align-items:center; gap:var(--s-8); font:var(--ts-caption)}
+.fv .tag i{width:8px; height:8px; border-radius:var(--r-round); border:1.5px solid var(--white)}
+.fv .tag.ok i{background:var(--white)}
+.fv::after{content:""; position:absolute; inset:0; background:var(--deep); opacity:0; pointer-events:none; transition:opacity var(--dur-4) var(--ease)}
+.fv.out::after{opacity:1}
+.fv.nt, .fv.nt *, .fv.nt::after, .ft .dm-ctl.nt *, .ft .dm-ctl.nt li::before{transition:none !important}
+/* касание вместо курсора: белое кольцо расходится от того, что «нажали» */
+.fv .tap{position:absolute; left:50%; top:50%; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:var(--r-round);
+    border:2px solid var(--white); opacity:0; pointer-events:none}
+.fv .tap.go{animation:fv-tap 900ms var(--ease-out)}
+.fv .rw .tap{left:auto; right:var(--s-24); margin-right:-12px} /* в строке — на значении, не на подписи */
+@keyframes fv-tap{0%{opacity:1; transform:scale(.3)} 60%{opacity:.8} 100%{opacity:0; transform:scale(1.8)}}
+/* строка шагов под роликом — та же, что под сценой первого экрана */
+.ft .dm-ctl{max-width:none; margin-top:var(--s-16)}
+.ft .dm-steps{grid-template-columns:repeat(var(--n, 3), minmax(0, 1fr))}
+
+/* А. Область: рамка растёт, внутри неё собирается карта.
+   Рамка — область сборки «Landing demo 1529» (34° × 20°) в кадре 2400×1350. */
+.fa .a0{background-image:var(--img-area-0)}
+.fa .a1{background-image:var(--img-area-1); clip-path:inset(21.51% 100% 21.46% 23%); transition:clip-path 1400ms var(--ease)}
+.fa[data-s="3"] .a1{clip-path:inset(21.51% 22.98% 21.46% 23%)}
+.fa .frm{position:absolute; left:38%; top:36%; width:24%; height:26%; border:2px solid var(--white); border-radius:2px;
+    box-shadow:0 0 0 9999px rgba(11,30,58,.35); transition:all var(--dur-6) var(--ease)}
+.fa .frm i{position:absolute; width:10px; height:10px; background:var(--white); border-radius:2px}
+.fa .frm i:nth-child(1){left:-6px; top:-6px} .fa .frm i:nth-child(2){right:-6px; top:-6px}
+.fa .frm i:nth-child(3){left:-6px; bottom:-6px} .fa .frm i:nth-child(4){right:-6px; bottom:-6px}
+.fa:not([data-s="0"]) .frm{left:23%; top:21.51%; width:54.02%; height:57.03%}
+.fa[data-s="3"] .frm{border-width:1px; box-shadow:0 0 0 9999px rgba(11,30,58,0)}
+.fa[data-s="3"] .frm i{opacity:0}
+.fa .pl{left:var(--in); top:var(--in); width:208px}
+.fa[data-s="1"] .rw{border-color:var(--white)}
+.fa[data-s="2"] .bt{transform:scale(.96)}
+.fa .bar{height:3px; margin-top:var(--s-12); border-radius:var(--r-xs); background:var(--track); overflow:hidden}
+.fa .bar u{display:block; height:100%; width:0; background:var(--white)}
+.fa[data-s="2"] .bar u{width:100%; transition:width 1400ms linear}
+.fa[data-s="3"] .bar u{width:100%}
+.fa[data-s="3"] .pl{opacity:0; transform:translateX(-16px)}
+
+/* Б. История: выделить места → отдать Османам; клик по стране → новое имя */
+.fb .b0{background-image:var(--img-demo-1)}
+.fb .b1{background-image:var(--img-demo-2); clip-path:circle(0% at 54.2% 53%); transition:clip-path var(--dur-6) var(--ease)}
+.fb .b2{background-image:var(--img-rename); opacity:0; transition:opacity var(--dur-5) var(--ease)}
+.fb:is([data-s="2"], [data-s="3"], [data-s="4"]) .b1{clip-path:circle(80% at 54.2% 53%)}
+.fb[data-s="2"] .b1{transition-delay:500ms}
+.fb[data-s="4"] .b2{opacity:1}
+.fb .sel{position:absolute; left:50%; top:45%; width:0; height:0; border:1.5px dashed var(--white); background:rgba(255,255,255,.12);
+    opacity:0; transition:width var(--dur-5) var(--ease), height var(--dur-5) var(--ease), opacity var(--dur-3) var(--ease)}
+.fb[data-s="1"] .sel{opacity:1; width:11%; height:17%}
+.fb[data-s="2"] .sel{width:11%; height:17%}
+.fb .p1{left:var(--in); bottom:var(--in); width:248px; opacity:0; transform:translateY(8px)}
+.fb:is([data-s="1"], [data-s="2"]) .p1{opacity:1; transform:none}
+.fb[data-s="2"] .p1{opacity:0; transition-delay:600ms}
+.fb .p1 .rw{border-color:var(--white)}
+.fb .ring{position:absolute; left:47%; top:41%; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:var(--r-round);
+    border:2px solid var(--white); box-shadow:var(--marker-ring); opacity:0; transform:scale(.4);
+    transition:opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease-out)}
+.fb[data-s="3"] .ring{opacity:1; transform:none}
+.fb .p2{left:calc(47% + 24px); top:calc(41% - 48px); width:264px; opacity:0; transform:translateY(8px)}
+.fb[data-s="3"] .p2{opacity:1; transform:none}
+.fb .p2 b.nm{display:block; margin-top:var(--s-4); font:var(--ts-label)}
+.fb[data-s="3"] .p2 .rw{border-color:var(--white)}
+
+/* В. Вид: подложки сменяются, последняя — свой стиль: прозрачнее заливка, толще граница */
+.fc .c0{background-image:var(--img-demo-2)}
+.fc .c1{background-image:var(--img-sty-sat)}
+.fc .c2{background-image:var(--img-sty-relief)}
+.fc .c3{background-image:var(--img-sty-bw)}
+.fc .c4{background-image:var(--img-sty-night)}
+.fc .c5{background-image:var(--img-sty-custom)}
+.fc .mp:not(.c0){opacity:0; transition:opacity var(--dur-5) var(--ease)}
+.fc:is([data-s="1"],[data-s="2"],[data-s="3"],[data-s="4"],[data-s="5"]) .c1,
+.fc:is([data-s="2"],[data-s="3"],[data-s="4"],[data-s="5"]) .c2,
+.fc:is([data-s="3"],[data-s="4"],[data-s="5"]) .c3,
+.fc:is([data-s="4"],[data-s="5"]) .c4,
+.fc[data-s="5"] .c5{opacity:1}
+.fc .pl{right:var(--in); top:var(--in); width:236px}
+.fc .pl .rw:first-of-type{border-color:var(--white)}
+.fc .sty{max-height:0; opacity:0; overflow:hidden; transition:max-height var(--dur-4) var(--ease), opacity var(--dur-4) var(--ease)}
+.fc[data-s="5"] .sty{max-height:120px; opacity:1}
+.fc[data-s="5"] .sty .rw{border-color:var(--white)}
+
+/* ---------- 1г. Передышка (8 декабря 2026) ----------
+   Андрей: «не хватает промежуточного, передышечного слайда — постоянная
+   нагрузка». После двух экранов функций — экран без панелей, шагов и кнопок:
+   карта во всю ширину (ночная подложка) и одна строка. Карта очень медленно
+   приближается; кто просил меньше движения — видит её неподвижной. */
+.br{position:relative; height:640px; overflow:hidden; background:var(--deep); display:flex; align-items:center; justify-content:center}
+.br-img{position:absolute; inset:0; background:var(--img-sty-night) center / cover no-repeat; animation:br-zoom 40s var(--ease) infinite alternate}
+@keyframes br-zoom{from{transform:scale(1)} to{transform:scale(1.08)}}
+@media (prefers-reduced-motion: reduce){ .br-img{animation:none} }
+.br::before{content:""; position:absolute; inset:0; z-index:1;
+    background:linear-gradient(var(--deep) 0%, rgba(11,30,58,.55) 22%, rgba(11,30,58,.55) 78%, var(--deep) 100%)}
+.br-t{position:relative; z-index:2; padding:0 var(--pad); text-align:center}
+.br-t h2{font:var(--ts-h1); text-wrap:balance; max-width:880px; text-shadow:var(--text-halo)}
+.br-cap{position:absolute; z-index:2; right:var(--pad); bottom:var(--s-32); font:var(--ts-caption); color:var(--text-2)}
+
+/* Draw your story: рисование есть только в Multi-map builder — говорим это
+   на самой сцене, ссылкой в углу ролика (8 декабря 2026) */
+.st .mm{position:absolute; z-index:3; right:136px; top:752px; height:var(--ctl-s); padding:0 var(--s-16); display:flex; align-items:center; gap:var(--s-8);
+      border-radius:var(--r-m); background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+      border:1px solid var(--line); font:var(--ts-small); text-decoration:none; transition:border-color var(--dur-2) var(--ease)}
+.st .mm b{font:var(--ts-small-m)}
+.st .mm:hover{border-color:var(--stroke)}
+
+@media (max-width: 1000px){
+  .pop-g{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .pc.big{grid-row:auto}
+  .pc.big .im{flex:none; aspect-ratio:16/9}
+}
+
+
+/* надзаголовок блока — общий для всех экранов */
+.ov{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; opacity:var(--o-2)}
+
+/* ---------- 3. Draw your story: путь Одиссея рисуется, заметки — выноски на карте ----------
+   Одобренный вариант 4 (work/story/v4_gen.py, кадр draw-story-v4.png, 7 декабря 2026).
+   Заголовок по центру с 144, карта во всю сетку — колонки 1–12, 1200×560 с 248.
+   Заметки — плашки цвета панели рядом со своими местами; короткая белая линия
+   с тёмной обводкой идёт от края плашки к точке-кольцу. Ролик 10 с по кругу
+   (work/story/video.py): выноска появляется, когда перо доходит до места,
+   и гаснет вместе с путём. Без скриптов (Telegram) и при «меньше движения» —
+   постер с нарисованным путём и все четыре выноски сразу. */
+.st .vid{position:absolute; left:120px; top:248px; width:1200px; height:560px; border-radius:var(--r-l); overflow:hidden;
+  border:1px solid var(--line); box-shadow:var(--shadow-l); background:#9cc0e6}
+.st .vid video{display:block; width:100%; height:100%; object-fit:cover}
+.st-t{position:absolute; left:120px; width:1200px; top:144px; text-align:center}
+.st-t h2{margin-top:var(--s-16); font:var(--ts-h2)}
+.st .c{position:absolute; z-index:3; width:max-content; padding:var(--s-12) var(--s-16); border-radius:var(--r-m);
+  box-shadow:var(--shadow-m)}
+.st .c b{display:block; font:var(--ts-label)}
+.st .c span{display:block; margin-top:var(--s-4); font:var(--ts-small); opacity:var(--o-2)}
+.st svg.ln{position:absolute; left:0; top:0; z-index:2; pointer-events:none}
+.st [data-i]{transition: opacity var(--dur-4) var(--ease)}
+.st.play [data-i]{opacity:0}
+.st.play [data-i].on{opacity:1}
+
+/* ---------- 4. Make a GIF (огромный год из варианта 1 заменён вариантом D, см. ниже) ----------
+   Одобренный вариант 1 (work/gif/idea.html, 7 декабря 2026). Текст — колонки 1–6
+   от верха гифки (108); год EB Garamond 300 — край глифа по полю 120 (отсюда 96);
+   шкала — колонки 1–7 по низу гифки (790); гифка 9:16 — колонки 9–12.
+   Таймлапс — Индия 1500–1850 из гостевого билдера (Моголы → Маратхи →
+   британцы), не Европа с Maps. Год и точка на шкале идут за роликом;
+   без скриптов и при «меньше движения» — постер 1700 и год 1700. */
+.gf .tx{position:absolute; left:120px; top:108px; width:588px}
+.gf h2{margin-top:var(--s-16); font:var(--ts-h2); text-wrap:balance}
+.gf p{margin-top:var(--s-24); font:var(--ts-lead)}
+.gf .chips{display:flex; gap:var(--s-8); margin-top:var(--s-32)}
+.gf .chips span{display:flex; align-items:center; height:var(--s-32); padding:0 var(--s-16); border-radius:var(--r-m); border:1px solid var(--stroke); font:var(--ts-small-m)}
+/* Вариант D (выбор Андрея, 7 декабря 2026, work/gif-desk/gen.py, D.png): огромного года
+   больше нет — год плашкой и полоса 1500–1850 на самой гифке, как на телефоне; под текстом
+   лента эпох «Who ruled India» с курсором и по кадру на эпоху (подсвечен кадр той эпохи,
+   где сейчас ролик). .yr и .tl остались в разметке скрытыми: их ведёт скрипт гифки,
+   а плашка, полоса, курсор и кадры повторяют их значения. */
+.gf .yr, .gf .tl{display:none}
+.gf .gy{position:absolute; left:14px; top:14px; display:flex; align-items:center; height:var(--s-40); padding:0 var(--s-16); border:1px solid var(--line); border-radius:var(--r-m); font:var(--ts-num); font-variant-numeric:tabular-nums}
+.gf .gbar{position:absolute; left:0; right:0; bottom:0; padding:var(--s-32) var(--s-16) var(--s-16); background:var(--scrim-bottom)}
+.gf .gbar .bar{position:relative; height:3px; border-radius:var(--r-xs); background:var(--track)}
+.gf .gbar u{position:absolute; left:0; top:0; bottom:0; width:var(--p, 57.14%); background:var(--white); border-radius:var(--r-xs)}
+.gf .gbar .lbl{display:flex; justify-content:space-between; margin-top:var(--s-4); font:var(--ts-caption); opacity:var(--o-2)}
+.ab{position:absolute; left:120px; top:384px; width:690px}
+.ab .wrap{position:relative; margin-top:var(--s-48)}
+.ab .band{display:flex; height:32px; border-radius:var(--r-s); overflow:hidden}
+.ab .band div{height:100%; display:flex; align-items:center; padding:0 var(--s-12); font:var(--ts-small-m); color:var(--deep); white-space:nowrap; overflow:hidden}
+.ab .cursor{position:absolute; top:-8px; bottom:-8px; left:var(--p, 57.14%); width:2px; margin-left:-1px; background:var(--white); box-shadow:var(--marker-ring)}
+.ab .cursor em{position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); display:flex; align-items:center; height:var(--s-32); padding:0 var(--s-12); border-radius:var(--r-m); font:var(--ts-num); font-variant-numeric:tabular-nums}
+.ab .ticks{position:relative; height:20px; margin-top:var(--s-4)}
+.ab .ticks b{position:absolute; top:0; transform:translateX(-50%); font:var(--ts-small); opacity:var(--o-3)}
+.ab .ticks b:first-child{transform:none} .ab .ticks b:last-child{transform:translateX(-100%)}
+.ab .row{display:flex; gap:var(--s-24); margin-top:var(--s-24)}
+.ab .key{width:154px}
+.ab .key i{position:relative; display:block; height:176px; border-radius:var(--r-m); background-size:cover; background-position:center 25%;
+  border:1px solid var(--line); border-bottom:4px solid var(--c); box-shadow:var(--shadow-m); opacity:var(--o-2); transition: opacity var(--dur-4), border-color var(--dur-4)}
+.ab .key i small{position:absolute; left:8px; top:8px; padding:var(--s-2) var(--s-8); border-radius:var(--r-s); font:var(--ts-small)}
+.ab .key.on i{opacity:1; border:2px solid var(--white); border-bottom:4px solid var(--c)}
+.ab .key b{display:flex; align-items:center; gap:var(--s-8); margin-top:var(--s-8); font:var(--ts-small-m)}
+.ab .key b u{width:10px; height:10px; border-radius:var(--r-xs); background:var(--c); flex:none}
+.ab .key span{display:block; margin-top:var(--s-2); font:var(--ts-small); opacity:var(--o-2)}
+.ab .key.on span{opacity:1}
+.gf .g{position:absolute; left:936px; top:108px; width:384px; height:683px; border-radius:var(--r-l); overflow:hidden;
+  border:1px solid var(--line); box-shadow:var(--shadow-l); background:#9cc0e6}
+.gf .g video{display:block; width:100%; height:100%; object-fit:cover}
+
+/* элементы только для телефона: на компьютере их нет */
+.st .ring, .st .subs, .st .dots{display:none}
+
+/* ---------- телефон (до 560) ----------
+   Эскизы и выбор Андрея — work/mobile/ (sketch.png, variants*.png), 7 декабря 2026:
+   первый экран 1А, шторка 2Б3, Одиссея 3А, гифка 4Г. Экраны не держат 900 — идут
+   своей высотой; поля 16; шапка и подвал — как на Maps. */
+/* шапка 80 с ≤1000 — как у Maps (9 декабря 2026; раньше только на телефоне) */
+@media (max-width: 1000px){ :root{--head:80px} }
+@media (max-width: 560px){
+  :root{--pad:16px; --head:80px}
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))}
+  .menu-panel .btn{padding:0 var(--s-16)}
+
+  .scr{height:auto}
+  .scr .in{position:relative; left:auto; width:auto; margin:0; padding:104px var(--pad) var(--s-32)}
+
+  /* первый экран на телефоне: сцена рисуется в 480 — текст на ней остаётся читаемым */
+  .hero{padding:calc(var(--head) + var(--s-24)) var(--pad) var(--s-48)}
+  .hero-t p{margin-top:var(--s-16)}
+  .hero-t .act{margin-top:var(--s-32)}
+  .hero-t .btn{flex:1 1 0; justify-content:center; padding:0 var(--s-12)}
+  .dm-wrap{--dw:480; margin-top:var(--s-32)}
+  .dm .pn{left:10px; top:10px; width:180px; padding:var(--s-12)}
+  .dm .pn .fl:nth-of-type(4){display:none} /* Month: на телефоне остаются Dataset и Year */
+  .dm .chip{right:10px; top:10px}
+  .dm .yb{display:none}
+  .dm .pop{left:auto; right:10px; top:10px; width:200px}
+  .dm .pub{right:10px; bottom:10px}
+  .dm .toast{right:10px; bottom:58px}
+  /* на телефоне подписи всех шагов не влезают: видна только текущая, она занимает всю строку */
+  .dm-steps{position:relative; padding-bottom:calc(var(--s-12) + var(--t-small) * var(--lh-text))}
+  .dm-steps li{position:static; padding-top:0}
+  .dm-steps li::before{position:static; display:block}
+  .dm-steps li span{display:none}
+  .dm-steps li.on span{display:block; position:absolute; left:0; bottom:0}
+
+  /* Open maps на телефоне: шапка блока в столбик, кнопка See all — под текстом;
+     карты — лента с прокруткой вбок, все одного размера, соседняя выглядывает справа. */
+  .pop{padding:var(--s-48) var(--pad)}
+  /* экраны функций: текст над роликом; ролик рисуется в 480 — подписи читаемы */
+  .ft{padding:var(--s-48) var(--pad)}
+  .br{height:440px}
+  .br-cap{left:var(--pad); right:var(--pad); bottom:var(--s-24); text-align:center}
+  .ft-in, .ft.rev .ft-in{grid-template-columns:minmax(0, 1fr); gap:var(--s-24)}
+  .ft.rev .ft-tx{order:0}
+  .ft-tx p, .ft-tx ul{margin-top:var(--s-16)}
+  .fv-wrap{--dw:480; --in:16px}
+  .fa .pl{width:184px} .fb .p1{width:248px} .fc .pl{width:236px}
+  .fb .p2{left:auto; right:12px; top:52px; width:264px}
+  .end{padding:var(--s-64) var(--pad)}
+  .pop-h{flex-direction:column; align-items:flex-start; gap:var(--s-24)}
+  .pop-h p{margin-top:var(--s-12)}
+  .tabs{margin-top:var(--s-32)}
+  .pop-g{grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:78%; gap:var(--s-16);
+         overflow-x:auto; scroll-snap-type:x mandatory; margin:var(--s-24) calc(-1 * var(--pad)) 0;
+         padding:0 var(--pad) var(--s-8); scroll-padding:0 var(--pad); scrollbar-width:none}
+  .pop-g::-webkit-scrollbar{display:none}
+  .pc{scroll-snap-align:start}
+  .pc.big{grid-column:auto}
+  .pc.big .im{aspect-ratio:3/2}
+  .pc.big b{font:var(--ts-label)}
+  .pc.big .rk{left:var(--s-12); top:var(--s-12)}
+
+  /* 3А: ролик 4:3 под заголовком, кадр от Сицилии до Трои (тот же ролик,
+     обрезанный object-position; отдельный ролик под телефон — потом).
+     На карте только номера мест, под роликом одна заметка — та, до которой
+     дошло перо, и точки «какая из четырёх». Без скриптов и при «меньше
+     движения» — постер, все номера и первая заметка (Троя). */
+  .st-t{position:static; width:auto}
+  .st .vid{position:relative; left:auto; top:auto; width:100%; height:auto; aspect-ratio:4/3; margin-top:var(--s-32); border-radius:var(--r-l);
+    box-shadow:var(--shadow-l)}
+  .st .vid video{object-position:60% 0}
+  .st .c, .st svg.ln{display:none}
+  .st .ring{display:flex; align-items:center; justify-content:center; position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:var(--r-round);
+    background:var(--navy); border:2px solid var(--white); box-shadow:var(--marker-ring);
+    font:var(--ts-small-m); transition: opacity var(--dur-4), background var(--dur-3), color var(--dur-3)}
+  .st .ring.cur{background:var(--white); color:var(--navy)}
+  .st .subs{display:block; margin-top:var(--s-16); padding:0; list-style:none}
+  .st .subs li{display:none; gap:var(--s-12); align-items:flex-start; padding:var(--s-12) var(--s-16); border-radius:var(--r-m);
+    box-shadow:var(--shadow-m)}
+  .st .subs li:first-child{display:flex}
+  .st.play .subs li{display:none}
+  .st.play .subs li.cur{display:flex; animation: sub-in var(--dur-3) var(--ease-out)}
+  @keyframes sub-in{from{opacity:0; transform:translateY(6px)}}
+  .st .subs .n{flex:none; width:24px; height:24px; border-radius:var(--r-round); background:var(--white); color:var(--navy); display:flex; align-items:center; justify-content:center; font:var(--ts-small-m)}
+  .st .subs b{display:block; font:var(--ts-label)}
+  .st .subs div span{display:block; margin-top:var(--s-4); font:var(--ts-small); opacity:var(--o-2)}
+  .st .dots{display:flex; gap:var(--s-8); justify-content:center; margin-top:var(--s-12)}
+  .st .mm{position:static; display:inline-flex; margin-top:var(--s-16)}
+  .st .dots i{width:6px; height:6px; border-radius:var(--r-round); background:var(--track)}
+  .st .dots i:first-child, .st.play .dots i.cur{background:var(--white)}
+  .st.play .dots i:first-child:not(.cur){background:var(--track)}
+
+  /* 4Г: без огромного года и шкалы под гифкой — всё на самой гифке, как в плеере:
+     год плашкой в углу, полоса 1500–1850 внизу. Экран целиком влезает в 812.
+     Год и полоса берут значения у .yr и .tl (их ведёт скрипт гифки). */
+  .gf .tx{position:static; width:auto}
+  .gf p{margin-top:var(--s-16)}
+  .gf .chips{margin-top:var(--s-24); flex-wrap:wrap}
+  .gf .chips span{padding:0 var(--s-12)}
+  .gf .yr, .gf .tl, .gf .ab{display:none}
+  .gf .g{position:relative; left:auto; top:auto; width:230px; height:auto; aspect-ratio:9/16; margin:var(--s-32) auto 0; border-radius:var(--r-l);
+    box-shadow:var(--shadow-l)}
+  .gf .gy{display:block; position:absolute; left:10px; top:10px; display:flex; align-items:center; height:var(--s-32); padding:0 var(--s-12); border:0; border-radius:var(--r-m); font:var(--ts-num); font-variant-numeric:tabular-nums}
+  .gf .gbar{display:block; position:absolute; left:0; right:0; bottom:0; padding:var(--s-24) var(--s-12) var(--s-12);
+    background:var(--scrim-bottom)}
+  .gf .gbar .bar{position:relative; height:3px; border-radius:var(--r-xs); background:var(--track)}
+  .gf .gbar u{position:absolute; left:0; top:0; bottom:0; width:var(--p, 57.14%); background:var(--white); border-radius:var(--r-xs)}
+  .gf .gbar .lbl{display:flex; justify-content:space-between; margin-top:var(--s-4); font:var(--ts-caption); opacity:var(--o-2)}
+
+  /* подвал — как на Maps: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{order:-1; margin-bottom:var(--s-8); font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+
+/* ---------- фон и контейнеры (8 декабря 2026) ----------
+   Андрей, издалека: «всё в два слоя, не хватает контейнера». Теперь три слоя:
+   фон страницы (--deep и рисунок) → контейнер экрана (панель --panel, как
+   у панелей на карте) → содержимое. Свечение убрано: фон обыгран картой.
+   Рисунок фона — линии рельефа (выбран Андреем 8 декабря 2026; сетка
+   меридианов и подложка из карты отклонены). */
+html{background:var(--deep)}
+body{background:transparent}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:url(media/bg-contours.png) center / cover no-repeat; opacity:.09;
+    /* мягче и темнее (8 декабря 2026): линии чуть размыты, без свечения — неон отклонён */
+    filter:blur(.6px)}
+body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+
+.hero, .pop, .ft, .end, .scr, .site-foot{background:transparent}
+.hero .glow, .hero .noise, .scr .glow, .scr .noise{display:none}
+
+/* контейнер: на 48 шире сетки с каждой стороны, содержимое остаётся на сетке */
+:root{--card-in:var(--s-48); --card-gap:var(--s-24); --card-side:max(var(--s-16), calc(var(--pad) - var(--card-in)))}
+.pop, .ft, .end{padding:var(--card-gap) var(--card-side)}
+.pop-in, .ft-in, .end-in{max-width:calc(var(--container) + 2 * var(--card-in)); padding:var(--card-in);
+    border-radius:var(--r-l); border:1px solid var(--line); background:var(--panel); box-shadow:var(--shadow-l);
+    -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.end-in{max-width:calc(var(--container) + 2 * var(--card-in))}
+.end-in > *{max-width:var(--col); margin-left:auto; margin-right:auto}
+.pop{scroll-margin-top:calc(var(--head) - var(--card-gap))}
+/* экраны 1440: контейнер рисуется под сценой; соседние зазоры — те же 48 */
+.scr{margin:calc(-1 * var(--card-gap)) 0}
+.scr::before{content:""; position:absolute; left:var(--card-side); right:var(--card-side); top:var(--s-48); bottom:var(--s-48);
+    border-radius:var(--r-l); border:1px solid var(--line); background:var(--panel); box-shadow:var(--shadow-l)}
+.scr > .in{z-index:1}
+/* передышка — тоже контейнер, но без поля: карта во всю его ширину */
+.br{width:calc(100% - 2 * var(--card-side)); max-width:calc(var(--container) + 2 * var(--card-in)); margin:var(--card-gap) auto;
+    border-radius:var(--r-l); border:1px solid var(--line); box-shadow:var(--shadow-l); background:var(--navy)}
+.br::before{background:rgba(11,30,58,.5)}
+.br-cap{right:var(--s-32)}
+.site-foot{margin-top:var(--s-48)}
+
+@media (max-width: 560px){
+  :root{--card-in:var(--s-16); --card-gap:var(--s-8)}
+  .pop-in, .ft-in, .end-in{padding:var(--s-32) var(--card-in)}
+  .scr{margin:0}
+  .scr::before{top:var(--card-gap); bottom:var(--card-gap)}
+  .scr .in{padding:calc(var(--card-gap) + var(--s-32)) calc(var(--card-side) + var(--card-in)) calc(var(--card-gap) + var(--s-32))}
+  .br{height:440px}
+  .br-cap{right:var(--s-16); bottom:var(--s-16)}
+}
+
+/* ---------- ритм контейнеров (8 декабря 2026) ----------
+   Андрей: «контейнеров чересчур — первый экран чистый, а дальше одни коробки».
+   Контейнер теперь значит «здесь работает инструмент»: он только у экранов
+   функций (выбор области и история слиты в один). Галерея, Draw your story,
+   GIF и финал стоят на фоне, как первый экран; передышка — во всю ширину.
+   Вариант «контейнеры везде без обводки и тени» отклонён: коробок столько же. */
+.pop-in, .end-in{background:none; border-color:transparent; box-shadow:none;
+    -webkit-backdrop-filter:none; backdrop-filter:none}
+.pop, .end{padding-top:var(--s-48); padding-bottom:var(--s-48)}
+.scr::before{display:none}
+.br{width:100%; max-width:none; border:0; border-radius:0; box-shadow:none; background:none;
+    -webkit-mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent)}
+#area .ft-in{border-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; padding-bottom:var(--s-40)}
+#area{padding-bottom:0}
+#change{padding-top:0}
+#change .ft-in{border-top:0; border-top-left-radius:0; border-top-right-radius:0; padding-top:var(--s-40); box-shadow:var(--shadow-l), inset 0 1px 0 var(--line);
+    background-clip:padding-box}
+
+/* ---------- сборка при прокрутке (8 декабря 2026) ----------
+   Андрей: «чтобы контейнеры красиво собирались, как конструктор — приезжали
+   на своё место». Экран собирается по частям, один раз, когда доходит до окна:
+   сначала контейнер поднимается на место, потом текст и ролик въезжают
+   с разных сторон и встают в него. Вторая половина слитого контейнера
+   (история) подъезжает снизу и стыкуется с первой. Открытые экраны —
+   без коробки: заголовок, затем карточки по одной.
+   Без скриптов и при «меньше движения» всё стоит на месте сразу. */
+.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out);
+    transition-delay:var(--d, 0ms)}
+.js .asm:not(.on) .asm-a{opacity:0; transform:var(--from)}
+.ft, .pop{overflow-x:clip}
+.ft-in{--from:translateY(56px) scale(.97)}
+.ft-tx{--from:translateX(-48px); --d:180ms}
+.ft-v{--from:translateX(48px); --d:300ms}
+.ft.rev .ft-tx{--from:translateX(48px)}
+.ft.rev .ft-v{--from:translateX(-48px)}
+#change .ft-in{--from:translateY(96px)}
+.pop-h{--from:translateY(24px)}
+.pop-g .pc{--from:translateY(40px) scale(.96)}
+.pop-g .pc:nth-child(2){--d:80ms} .pop-g .pc:nth-child(3){--d:160ms} .pop-g .pc:nth-child(4){--d:240ms} .pop-g .pc:nth-child(5){--d:320ms}
+.pop-g .pc.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out); transition-delay:var(--d, 0ms)}
+.st-t, .gf .tx{--from:translateY(24px)}
+.st .vid{--from:translateY(48px) scale(.97); --d:150ms}
+.gf .g{--from:translateX(48px); --d:200ms}
+.gf .ab{--from:translateY(32px); --d:120ms}
+.br-t{--from:translateY(24px); --d:150ms}
+.end-in{--from:translateY(24px)}
+@media (max-width: 560px){
+  .ft-tx, .ft.rev .ft-tx, .gf .tx{--from:translateY(24px)}
+  .ft-v, .ft.rev .ft-v, .gf .g{--from:translateY(32px)}
+}
+
+/* ---------- акцент (8 декабря 2026; цвет вне брендгайда — проговорить с командой) ----------
+   Андрей: «всё очень синее, не хватает акцента». Акцент — один цвет на
+   малых площадях: надзаголовки экранов, идущий шаг ролика, маркеры списков,
+   точка «готово». Кнопки остаются белыми, красный не трогаем (он закрыт
+   за маркером времени). Песочный старой карты выбран Андреем; голубой
+   с historica.org (#75CDE3) отклонён — тонет в синем. */
+:root{--accent:#E2B867}
+.ov{color:var(--accent); opacity:1}
+.dm .ov, .fv .ov, .ab .ov{color:inherit; opacity:var(--o-3)}
+.dm-steps li.on::before{background:var(--accent)}
+.dm-steps li.on span{color:var(--accent)}
+.ft-tx li::before{background:var(--accent)}
+.dm .chip.ok i, .fv .tag.ok i{background:var(--accent)}
+.pc .n, .ab .cursor em{border-color:var(--accent)}
+/* главное действие страницы — кнопки первого экрана и финала; шапка общая с сайтом, её не трогаем */
+.hero-t .btn.solid, .end-in .btn.solid{background:var(--accent); border-color:var(--accent); color:var(--navy)}
+.hero-t .btn.solid:hover, .end-in .btn.solid:hover{filter:brightness(1.08)}
+
+/* сетка для проверки: index.html#grid */
+.grid12{display:none; position:fixed; inset:0; z-index:50; pointer-events:none}
+.grid12 i{position:absolute; top:0; bottom:0; width:78px; background:rgba(255,80,80,.13)}
+html.show-grid .grid12{display:block}
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="https://www.historica.org/blog">Blog</a>
+    <a href="https://www.historica.org/news">News</a>
+    <a href="https://www.historica.org/technology">Technology</a>
+    <a href="../maps-new/index.html">Maps</a>
+    <a href="#" class="on">Map Builder</a>
+    <a href="https://www.historica.org/about-us">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn" href="#">Make a Donation</a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="https://www.historica.org/blog">Blog</a>
+          <a href="https://www.historica.org/news">News</a>
+          <a href="https://www.historica.org/technology">Technology</a>
+          <a href="../maps-new/index.html">Maps</a>
+          <a href="#" aria-current="page">Map Builder</a>
+          <a href="https://www.historica.org/about-us">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="#">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="#">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+
+<main>
+<!-- 1. Первый экран: заголовок и билдер в работе -->
+<section class="hero" aria-labelledby="hero-h">
+ <div class="glow"></div><div class="noise"></div>
+ <div class="hero-t">
+  <h1 id="hero-h">Make your own map of the past</h1>
+  <p>Choose a year and get the map of the world at that moment. Then change it the way you want.</p>
+  <div class="act"><a class="btn solid for-guest" href="https://builder.historica.org/try">Try Map Builder</a><a class="btn solid for-user" href="https://builder.historica.org/">Open Map Builder</a><a class="btn" href="#open-maps">See open maps</a></div>
+  <p class="note for-guest">Free to try, no account needed</p>
+ </div>
+ <!-- Без скриптов и при «уменьшить движение» — последний кадр: Вена у Османов -->
+ <div class="dm-wrap" role="img" aria-label="Map Builder at work: the year 1529 is typed in, the map of Central Europe is built, then Vienna is clicked and given to the Ottoman Empire, and the map is published">
+  <div class="dm" data-s="5" aria-hidden="true">
+   <div class="mp m0"></div><div class="mp m1"></div><div class="mp m2"></div>
+   <div class="pn">
+    <div class="ov">Data and date</div>
+    <div class="fl"><span>Dataset</span><b>States</b></div>
+    <div class="fl yr"><span>Year</span><b><em>1529</em><i></i></b></div>
+    <div class="fl"><span>Month</span><b>September</b></div>
+    <div class="bt">Build map</div>
+    <div class="bar"><u></u></div>
+   </div>
+   <div class="chip"><i></i><span>Built</span></div>
+   <div class="yb">Year 1529</div>
+   <div class="ring"></div>
+   <div class="pop">
+    <div class="ov">State</div>
+    <b>Habsburg Monarchy</b>
+    <s>Change who it belongs to <em>Ottoman Empire</em></s>
+   </div>
+   <div class="pub">Publish</div>
+   <div class="toast">Published to Open maps</div>
+  </div>
+ </div>
+ <!-- под окном — как у плеера: пауза и четыре отрезка, по одному на шаг -->
+ <div class="dm-ctl">
+  <button class="pz" type="button" aria-label="Pause the animation">
+   <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+   <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l8 5-8 5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </button>
+  <ol class="dm-steps" aria-hidden="true">
+   <li data-k="1" class="done"><span>Pick a year</span></li>
+   <li data-k="2" class="done"><span>Build the map</span></li>
+   <li data-k="3" class="on"><span>Change history</span></li>
+   <li data-k="4"><span>Share it</span></li>
+  </ol>
+ </div>
+</section>
+
+<!-- 1б. Open maps: топ открытых карт. Без скриптов — вкладка Most liked как есть;
+     скрипт ниже перерисовывает сетку при смене вкладки (данные — в нём же). -->
+<section class="pop" id="open-maps" aria-labelledby="pop-h">
+ <div class="pop-in">
+  <div class="pop-h">
+   <div>
+    <div class="ov">Open maps</div>
+    <h2 id="pop-h">What people are making</h2>
+    <p>Every map here was made in Map Builder and is open to everyone.</p>
+   </div>
+   <a class="btn" href="https://builder.historica.org/open-maps">See all open maps</a>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Sort open maps">
+   <button role="tab" aria-selected="true" aria-controls="pop-g" data-t="liked">Most liked</button>
+   <button role="tab" aria-selected="false" aria-controls="pop-g" data-t="new" tabindex="-1">New</button>
+  </div>
+  <div class="pop-g" id="pop-g" role="tabpanel">
+   <a class="pc big" href="https://builder.historica.org/open-maps/11"><span class="im" style="background-image:var(--img-w1914)"><span class="rk">1</span></span><b>Eve of World War I</b><span class="meta">June 1914 · 312 likes</span></a>
+   <a class="pc" href="https://builder.historica.org/open-multi-maps/5"><span class="im" style="background-image:var(--img-odyssey)"><span class="rk">2</span></span><b>Odyssey</b><span class="meta">1184 BC · 268 likes</span></a>
+   <a class="pc" href="https://builder.historica.org/open-multi-maps/3"><span class="im" style="background-image:var(--img-tribes)"><span class="rk">3</span></span><b>Migration of tribes</b><span class="meta">c. 400 CE · 190 likes</span></a>
+   <a class="pc" href="https://builder.historica.org/open-maps/50"><span class="im" style="background-image:var(--img-german)"><span class="rk">4</span></span><b>Religions of Germany</b><span class="meta">1540 · 147 likes</span></a>
+   <a class="pc" href="https://builder.historica.org/open-maps/47"><span class="im" style="background-image:var(--img-london)"><span class="rk">5</span></span><b>London fast food</b><span class="meta">2021 · 96 likes</span></a>
+  </div>
+ </div>
+</section>
+
+<!-- 1в. Экраны функций: у каждой свой ролик. Без скриптов — последний кадр (data-s). -->
+<section class="ft" id="area" aria-labelledby="fa-h">
+ <div class="ft-in">
+  <div class="ft-tx">
+   <div class="ov">Build area</div>
+   <h2 id="fa-h">Choose the part of the world</h2>
+   <p>Move the map to the place you need and set the size of the frame. Map Builder draws the states only inside it.</p>
+   <ul>
+    <li><b>Any size</b> — from one city to a whole continent</li>
+    <li><b>Any date</b> — from 4000 BC to 2010, down to the month after 1500 BC</li>
+   </ul>
+  </div>
+  <div class="ft-v">
+  <div class="fv-wrap" role="img" aria-label="A frame on the map grows from Vienna to all of Central Europe, then the map of 1529 is built inside it">
+   <div class="fv fa" data-s="3" data-rest="3" data-plan="1200,2200,1600,3400">
+    <div class="mp a0"></div><div class="mp a1"></div>
+    <div class="frm"><i></i><i></i><i></i><i></i></div>
+    <div class="pl">
+     <div class="ov">Build area</div>
+     <div class="rw"><span>Width, degrees</span><b data-txt="20|34">34</b><i class="tap" data-tap="1"></i></div>
+     <div class="rw"><span>Height, degrees</span><b data-txt="12|20">20</b></div>
+     <div class="bt">Build map<i class="tap" data-tap="2"></i></div>
+     <div class="bar"><u></u></div>
+    </div>
+    <div class="tag" data-ok="3"><i></i><span data-txt="Not built yet|Not built yet|Building…|Built">Built</span></div>
+   </div>
+  </div>
+  <div class="dm-ctl" style="--n:3" data-map="0:1,1:2,2:3,3:3">
+   <button class="pz" type="button" aria-label="Pause the animation">
+    <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l8 5-8 5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+   </button>
+   <ol class="dm-steps" aria-hidden="true">
+    <li data-k="1"><span>Choose the place</span></li>
+    <li data-k="2"><span>Set the size</span></li>
+    <li data-k="3"><span>Build the map</span></li>
+   </ol>
+  </div>
+  </div>
+ </div>
+</section>
+
+<section class="ft rev" id="change" aria-labelledby="fb-h">
+ <div class="ft-in">
+  <div class="ft-tx">
+   <div class="ov">Change history</div>
+   <h2 id="fb-h">Rewrite what happened</h2>
+   <p>Select places on the map and give them to another state, or click a state and rename it. The next build shows your version.</p>
+   <ul>
+    <li><b>Move borders</b> — hand towns and regions to anyone</li>
+    <li><b>Rename states</b> — or merge them under one name</li>
+   </ul>
+  </div>
+  <div class="ft-v">
+  <div class="fv-wrap" role="img" aria-label="Places around Vienna are selected and given to the Ottoman Empire; then the Habsburg Monarchy is renamed Archduchy of Austria">
+   <div class="fv fb" data-s="4" data-rest="4" data-plan="1000,2200,2400,2200,3200">
+    <div class="mp b0"></div><div class="mp b1"></div><div class="mp b2"></div>
+    <div class="sel"></div>
+    <div class="pl p1">
+     <div class="ov">81 places selected</div>
+     <div class="rw"><span>Give them to</span><b>Ottoman Empire</b><i class="tap" data-tap="2"></i></div>
+    </div>
+    <div class="ring"></div>
+    <div class="pl p2">
+     <div class="ov">State</div>
+     <b class="nm">Habsburg Monarchy</b>
+     <div class="rw"><span>New name</span><b>Archduchy of Austria</b></div>
+    </div>
+    <div class="tag ok" data-ok="2"><i></i><span data-txt="Built|Built|Changed|Changed|Renamed">Renamed</span></div>
+   </div>
+  </div>
+  <div class="dm-ctl" style="--n:4" data-map="0:1,1:1,2:2,3:3,4:4">
+   <button class="pz" type="button" aria-label="Pause the animation">
+    <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l8 5-8 5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+   </button>
+   <ol class="dm-steps" aria-hidden="true">
+    <li data-k="1"><span>Select places</span></li>
+    <li data-k="2"><span>Give them away</span></li>
+    <li data-k="3"><span>Click a state</span></li>
+    <li data-k="4"><span>Rename it</span></li>
+   </ol>
+  </div>
+  </div>
+ </div>
+</section>
+
+<!-- 1г. Передышка: между плотными экранами — одна карта и одна строка -->
+<section class="br" aria-labelledby="br-h">
+ <div class="br-img" role="img" aria-label="Central Europe in 1529 over the night-lights base map"></div>
+ <div class="br-t">
+  <h2 id="br-h">Every map begins with <br>a question: what if?</h2>
+ </div>
+ <p class="br-cap">Central Europe, 1529 · World at night</p>
+</section>
+
+<section class="ft" id="style" aria-labelledby="fc-h">
+ <div class="ft-in">
+  <div class="ft-tx">
+   <div class="ov">Display</div>
+   <h2 id="fc-h">Make it look your way</h2>
+   <p>Change the base map, the colours of any state and the style of the borders. It applies at once — no new build.</p>
+   <ul>
+    <li><b>12 base maps</b> — satellite, relief, night lights and more</li>
+    <li><b>Your own style</b> — colours, opacity, border width</li>
+   </ul>
+  </div>
+  <div class="ft-v">
+  <div class="fv-wrap" role="img" aria-label="The same map of 1529 on different base maps: satellite, relief, blue and white, night lights, and a custom style">
+   <div class="fv fc" data-s="5" data-rest="5" data-plan="1600,1600,1600,1600,1600,3200">
+    <div class="mp c0"></div><div class="mp c1"></div><div class="mp c2"></div><div class="mp c3"></div><div class="mp c4"></div><div class="mp c5"></div>
+    <div class="pl">
+     <div class="ov">Display</div>
+     <div class="rw"><span>Base map</span><b data-txt="AGIS|Satellite|Shaded relief|Blue &amp; White|World at night|Satellite">Satellite</b><i class="tap" data-tap="1,2,3,4"></i></div>
+     <div class="sty">
+      <div class="rw"><span>Border width</span><b>2.6</b></div>
+      <div class="rw"><span>Opacity</span><b>0.3</b><i class="tap" data-tap="5"></i></div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <div class="dm-ctl" style="--n:2" data-map="0:1,1:1,2:1,3:1,4:1,5:2">
+   <button class="pz" type="button" aria-label="Pause the animation">
+    <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l8 5-8 5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+   </button>
+   <ol class="dm-steps" aria-hidden="true">
+    <li data-k="1"><span>Switch the base map</span></li>
+    <li data-k="2"><span>Tune the style</span></li>
+   </ol>
+  </div>
+  </div>
+ </div>
+</section>
+
+<!-- 3. Draw your story: путь Одиссея рисуется по карте 1184 BC, заметки появляются по пути -->
+<section class="scr st" id="story" aria-labelledby="st-h">
+ <div class="glow"></div><div class="noise"></div>
+ <div class="in">
+  <div class="st-t"><div class="ov">Draw your story</div><h2 id="st-h">Show how it happened</h2></div>
+  <div class="vid">
+   <video src="media/odyssey-route.mp4" poster="media/odyssey-route-poster.jpg" autoplay muted loop playsinline preload="auto"
+          aria-label="Odysseus’ route home from Troy to Ithaca, drawn over the map of 1184 BC"></video>
+   <!-- телефон: на карте только номера мест; точки — по постеру 2400×1120 при кадре 4:3 -->
+   <i class="ring" data-i="0" data-s="0" style="left:95.4%;top:30.2%">1</i>
+   <i class="ring" data-i="1" data-s="1" style="left:4.6%;top:90.9%">2</i>
+   <i class="ring" data-i="2" data-s="2" style="left:29.7%;top:55%">3</i>
+   <i class="ring" data-i="3" data-s="3" style="left:62.9%;top:46.3%">4</i>
+  </div>
+  <!-- телефон: одна заметка под роликом, меняется, когда перо доходит до места -->
+  <ol class="subs">
+   <li data-s="0"><span class="n">1</span><div><b>Troy</b><span>The war is over. Time to sail home.</span></div></li>
+   <li data-s="1"><span class="n">2</span><div><b>Land of the Lotus</b><span>Here men forget their way home.</span></div></li>
+   <li data-s="2"><span class="n">3</span><div><b>Cyclopes</b><span>Out of the giant’s cave by a trick.</span></div></li>
+   <li data-s="3"><span class="n">4</span><div><b>Ithaca</b><span>Home at last — ten years later.</span></div></li>
+  </ol>
+  <div class="dots" aria-hidden="true"><i data-s="0"></i><i data-s="1"></i><i data-s="2"></i><i data-s="3"></i></div>
+  <a class="mm" href="https://builder.historica.org/multi-map-builder">Drawn in <b>Multi-map builder</b> →</a>
+  <div class="c" data-i="0" style="left:1040px;top:480px"><b>Troy</b><span>The war is over. Time to sail home.</span></div>
+  <div class="c" data-i="1" style="left:176px;top:636px"><b>Land of the Lotus</b><span>Here men forget their way home.</span></div>
+  <div class="c" data-i="2" style="left:336px;top:488px"><b>Cyclopes</b><span>Out of the giant’s cave by a trick.</span></div>
+  <div class="c" data-i="3" style="left:744px;top:588px"><b>Ithaca</b><span>Home at last — ten years later.</span></div>
+  <svg class="ln" width="1440" height="900" aria-hidden="true">
+   <g data-i="0"><path d="M1105 480 L1105 417" stroke="rgba(11,30,58,.85)" stroke-width="4.5"/><path d="M1105 480 L1105 417" stroke="#fff" stroke-width="2"/><circle cx="1105" cy="417" r="6" fill="#122C51" stroke="#fff" stroke-width="2.5"/></g>
+   <g data-i="1"><path d="M404 708 L427 757" stroke="rgba(11,30,58,.85)" stroke-width="4.5"/><path d="M404 708 L427 757" stroke="#fff" stroke-width="2"/><circle cx="427" cy="757" r="6" fill="#122C51" stroke="#fff" stroke-width="2.5"/></g>
+   <g data-i="2"><path d="M571 540 L614 556" stroke="rgba(11,30,58,.85)" stroke-width="4.5"/><path d="M571 540 L614 556" stroke="#fff" stroke-width="2"/><circle cx="614" cy="556" r="6" fill="#122C51" stroke="#fff" stroke-width="2.5"/></g>
+   <g data-i="3"><path d="M862 588 L862 507" stroke="rgba(11,30,58,.85)" stroke-width="4.5"/><path d="M862 588 L862 507" stroke="#fff" stroke-width="2"/><circle cx="862" cy="507" r="6" fill="#122C51" stroke="#fff" stroke-width="2.5"/></g>
+  </svg>
+ </div>
+</section>
+
+<!-- 4. Make a GIF: таймлапс Индии 1500–1850; лента эпох и кадры эпох слева, год и полоса на гифке (вариант D) -->
+<section class="scr gf" id="gif" aria-labelledby="gf-h">
+ <div class="glow"></div><div class="noise"></div>
+ <div class="in">
+  <div class="tx">
+   <div class="ov">Make a GIF</div>
+   <h2 id="gf-h">Watch the borders move</h2>
+   <p>Pick the years and the area — get a short GIF to share in a chat, a lesson or a post.</p>
+   <!-- 8 декабря 2026: MP4 в билдере нет — только GIF. Форма кадра — как область
+        сборки (ширина и высота в градусах), отсюда «Any shape»; длинная сторона до 2160. -->
+   <div class="chips"><span>GIF</span><span>Any shape</span><span>Up to 2160 px</span><span>Date on every frame</span></div>
+  </div>
+  <div class="yr" aria-hidden="true">1700</div>
+  <div class="tl" aria-hidden="true"><s style="left:14.29%"></s><s style="left:28.57%"></s><s style="left:42.86%"></s><s style="left:57.14%"></s><s style="left:71.43%"></s><s style="left:85.71%"></s><i></i><b style="left:0">1500</b><b style="right:0">1850</b></div>
+  <div class="ab" aria-hidden="true">
+   <div class="ov">Who ruled India, 1500–1850</div>
+   <div class="wrap"><div class="band"><div style="width:7.43%;background:#b9c4d6"></div><div style="width:65.43%;background:#d58fc2">Mughal Empire</div><div style="width:13.71%;background:#8fd0ea">Marathas</div><div style="width:13.43%;background:#b06aa0">British</div></div><div class="cursor"><em>1700</em></div></div>
+   <div class="ticks"><b style="left:0.00%">1500</b><b style="left:28.57%">1600</b><b style="left:57.14%">1700</b><b style="left:85.71%">1800</b><b style="left:100.00%">1850</b></div>
+   <div class="row">
+    <div class="key" style="--c:#b9c4d6"><i style="background-image:url(media/india-key-1500.jpg)"><small>1500</small></i><b><u></u>Sultanates</b><span>1500–1526. Sultanates in the north, Vijayanagara in the south.</span></div>
+    <div class="key on" style="--c:#d58fc2"><i style="background-image:url(media/india-key-1700.jpg)"><small>1700</small></i><b><u></u>Mughal Empire</b><span>1526–1755. Founded by Babur; at its height it rules most of India.</span></div>
+    <div class="key" style="--c:#8fd0ea"><i style="background-image:url(media/india-key-1780.jpg)"><small>1780</small></i><b><u></u>Marathas</b><span>1755–1803. The Mughals weaken and the Marathas lead.</span></div>
+    <div class="key" style="--c:#b06aa0"><i style="background-image:url(media/india-key-1850.jpg)"><small>1850</small></i><b><u></u>British</b><span>1803–1850. The East India Company takes over.</span></div>
+   </div>
+  </div>
+  <div class="g">
+   <video src="media/india-1500-1850.mp4" poster="media/india-1500-1850-poster.jpg" autoplay muted loop playsinline preload="auto"
+          aria-label="Timelapse of India from 1500 to 1850: the Mughal Empire grows, breaks up, and British rule spreads"></video>
+   <!-- год плашкой в углу и полоса 1500–1850 внизу, как в плеере -->
+   <div class="gy" aria-hidden="true">1700</div>
+   <div class="gbar" aria-hidden="true"><div class="bar"><u></u></div><div class="lbl"><span>1500</span><span>1850</span></div></div>
+  </div>
+ </div>
+</section>
+
+<!-- 5. Финал: дочитал до конца — сразу кнопка, без подвала -->
+<section class="end" aria-labelledby="end-h">
+ <div class="end-in">
+  <h2 id="end-h">Your turn. Pick a year</h2>
+  <p>Build the map of any moment in history, change it and share it.</p>
+  <div class="act"><a class="btn solid for-guest" href="https://builder.historica.org/try">Try Map Builder</a><a class="btn solid for-user" href="https://builder.historica.org/">Open Map Builder</a></div>
+  <p class="note for-guest">Free to try, no account needed</p>
+ </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="https://www.historica.org/blog">Blog</a>
+      <a href="https://www.historica.org/news">News</a>
+      <a href="https://www.historica.org/technology">Technology</a>
+      <a href="https://www.historica.org/about-us">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="#">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2025 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<div class="grid12" aria-hidden="true"></div>
+
+<script>
+/* сетка для проверки: 12 колонок по 78, зазор 24, по центру окна */
+(function(){
+  var g = document.querySelector(".grid12"), s = "";
+  for(var i = 0; i < 12; i++) s += '<i style="left:calc(50% - 600px + ' + (i * 102) + 'px)"></i>';
+  g.innerHTML = s;
+  function f(){ document.documentElement.classList.toggle("show-grid", location.hash === "#grid"); }
+  window.addEventListener("hashchange", f); f();
+})();
+
+/* Первый экран: сцена «билдер в работе». Шаги data-s:
+   0 пустая карта · 1 набирается год · 2 Build · 3 карта собрана ·
+   4 клик по Вене · 5 Вена у Османов · 6 Publish; затем затухание и снова.
+   При «уменьшить движение» стоит шаг 5 без цикла. Пауза — кнопкой. */
+(function(){
+  var wrap = document.querySelector(".dm-wrap"); if(!wrap) return;
+  var dm = wrap.querySelector(".dm"), yr = dm.querySelector(".yr"), yv = yr.querySelector("em"),
+      chip = dm.querySelector(".chip"), ct = chip.querySelector("span"),
+      pt = dm.querySelector(".pop b"), steps = [].slice.call(document.querySelectorAll(".dm-steps li")),
+      ctl = document.querySelector(".hero .dm-ctl"), pz = ctl.querySelector(".pz");
+  function fit(){ wrap.style.setProperty("--k", wrap.clientWidth / dm.offsetWidth); }
+  fit(); window.addEventListener("resize", fit);
+  var STEP = {0:1, 1:1, 2:2, 3:2, 4:3, 5:3, 6:4};
+  var CHIP = {0:["Not built yet",0], 1:["Not built yet",0], 2:["Building…",0], 3:["Built",1], 4:["Built",1], 5:["Changed",1], 6:["Published",1]};
+  function show(n){
+    dm.setAttribute("data-s", n);
+    ct.textContent = CHIP[n][0]; chip.classList.toggle("ok", !!CHIP[n][1]);
+    pt.textContent = n >= 5 ? "Ottoman Empire" : "Habsburg Monarchy";
+    yr.classList.toggle("on", n === 1);
+    steps.forEach(function(li){ var k = +li.getAttribute("data-k");
+      li.classList.toggle("on", k === STEP[n]); li.classList.toggle("done", k < STEP[n]); });
+  }
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){ show(5); pz.hidden = true; return; }
+  /* ?scene=0…6 — заморозить сцену на шаге: для разбора и скриншотов */
+  var fz = /[?&]scene=(\d)/.exec(location.search);
+  if(fz){ dm.classList.add("nt"); ctl.classList.add("nt"); show(+fz[1]); yv.textContent = +fz[1] >= 1 ? "1529" : ""; pz.hidden = true; return; }
+  /* шаги: [номер, сколько держать, мс] */
+  var PLAN = [[0,700],[1,1900],[2,1600],[3,2300],[4,2100],[5,2700],[6,2400]];
+  var i = 0, t = null, paused = false, typing = null;
+  function type(){
+    var full = "1529", k = 0; yv.textContent = "";
+    typing = setInterval(function(){ yv.textContent = full.slice(0, ++k); if(k >= full.length){ clearInterval(typing); typing = null; } }, 260);
+  }
+  /* шаг 0 ставится мгновенно, без переходов: иначе собранная карта
+     «схлопывается» на глазах */
+  function reset(){
+    dm.classList.add("nt"); yv.textContent = ""; show(0);
+    dm.offsetWidth; dm.classList.remove("nt");
+  }
+  function next(){
+    if(i >= PLAN.length){
+      dm.classList.add("out");
+      t = setTimeout(function(){ reset(); dm.classList.remove("out"); i = 1; t = setTimeout(next, PLAN[0][1]); }, 600);
+      return;
+    }
+    var p = PLAN[i++];
+    if(p[0] === 0) reset(); else show(p[0]);
+    if(p[0] === 1) type();
+    t = setTimeout(next, p[1]);
+  }
+  pz.addEventListener("click", function(){
+    paused = !paused; ctl.classList.toggle("paused", paused);
+    pz.setAttribute("aria-label", paused ? "Play the animation" : "Pause the animation");
+    if(paused){ clearTimeout(t); } else { next(); }
+  });
+  next();
+})();
+
+/* Open maps: вкладки Most liked / New — те же две сортировки, что в живом
+   Open maps (просмотров у карт нет, есть лайки и дата). Цифры — заглушки прототипа. */
+(function(){
+  var g = document.getElementById("pop-g"); if(!g) return;
+  var M = {
+    w1914:   ["Eve of World War I",       "June 1914",  "open-maps/11"],
+    odyssey: ["Odyssey",                  "1184 BC",    "open-multi-maps/5"],
+    tribes:  ["Migration of tribes",      "c. 400 CE",  "open-multi-maps/3"],
+    german:  ["Religions of Germany",     "1540",       "open-maps/50"],
+    london:  ["London fast food",         "2021",       "open-maps/47"],
+    mideast: ["Middle East",              "900 BC",     "open-maps/12"],
+    ce741:   ["Europe of Charles Martel", "741",        "open-maps/14"]
+  };
+  /* [карта, подпись после даты]; у New номеров нет — это не рейтинг */
+  var T = {
+    liked: [["w1914","312 likes"],["odyssey","268 likes"],["tribes","190 likes"],["german","147 likes"],["london","96 likes"]],
+    new:  [["london","2 days ago"],["german","5 days ago"],["odyssey","1 week ago"],["ce741","2 weeks ago"],["mideast","3 weeks ago"]]
+  };
+  function esc(t){ return t.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  function html(t){
+    return T[t].map(function(r, i){
+      var m = M[r[0]];
+      return '<a class="pc' + (i ? "" : " big") + '" href="https://builder.historica.org/' + m[2] + '">' +
+        '<span class="im" style="background-image:var(--img-' + r[0] + ')">' +
+        (t === "new" ? "" : '<span class="rk">' + (i + 1) + '</span>') + '</span>' +
+        '<b>' + esc(m[0]) + '</b><span class="meta">' + esc(m[1]) + ' · ' + esc(r[1]) + '</span></a>';
+    }).join("");
+  }
+  var tabs = [].slice.call(document.querySelectorAll(".pop .tabs [role=tab]")), cur = "liked";
+  function pick(b, focus){
+    var t = b.getAttribute("data-t"); if(t === cur) return; cur = t;
+    tabs.forEach(function(x){ var on = x === b; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    if(focus) b.focus();
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce){ g.innerHTML = html(t); return; }
+    g.classList.add("fade");
+    setTimeout(function(){ g.innerHTML = html(t); g.scrollLeft = 0; g.offsetWidth; g.classList.remove("fade"); }, 200);
+  }
+  tabs.forEach(function(b, i){
+    b.addEventListener("click", function(){ pick(b); });
+    b.addEventListener("keydown", function(e){
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if(!d) return;
+      e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true);
+    });
+  });
+})();
+
+/* Экраны функций: свой маленький проигрыватель у каждого ролика.
+   data-plan — сколько держать каждый шаг, мс; data-txt — текст по шагам через «|»;
+   data-ok — с какого шага метка состояния залита. Крутится, только пока ролик виден. */
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  [].forEach.call(document.querySelectorAll(".fv-wrap"), function(wrap){
+    var fv = wrap.querySelector(".fv");
+    var plan = fv.getAttribute("data-plan").split(",").map(Number);
+    var txt = [].slice.call(fv.querySelectorAll("[data-txt]")), tag = fv.querySelector(".tag[data-ok]");
+    var ctl = wrap.parentNode.querySelector(".dm-ctl"), pz = ctl.querySelector(".pz"),
+        steps = [].slice.call(ctl.querySelectorAll("li")), taps = [].slice.call(fv.querySelectorAll(".tap")), MAP = {};
+    ctl.getAttribute("data-map").split(",").forEach(function(p){ p = p.split(":"); MAP[p[0]] = +p[1]; });
+    function fit(){ wrap.style.setProperty("--k", wrap.clientWidth / fv.offsetWidth); }
+    fit(); window.addEventListener("resize", fit);
+    function show(n){
+      fv.setAttribute("data-s", n);
+      txt.forEach(function(e){ var a = e.getAttribute("data-txt").split("|"); e.textContent = a[Math.min(n, a.length - 1)]; });
+      if(tag) tag.classList.toggle("ok", n >= +tag.getAttribute("data-ok"));
+      steps.forEach(function(li){ var k = +li.getAttribute("data-k");
+        li.classList.toggle("on", k === MAP[n]); li.classList.toggle("done", k < MAP[n]); });
+      taps.forEach(function(tp){ tp.classList.remove("go");
+        if(tp.getAttribute("data-tap").split(",").indexOf(String(n)) > -1){ tp.offsetWidth; tp.classList.add("go"); } });
+    }
+    if(reduce){ show(+fv.getAttribute("data-rest")); pz.hidden = true; return; }
+    /* ?fv=N — заморозить все ролики на шаге N: для разбора и скриншотов */
+    var fz = /[?&]fv=(\d)/.exec(location.search);
+    if(fz){ fv.classList.add("nt"); ctl.classList.add("nt"); show(Math.min(+fz[1], plan.length - 1)); pz.hidden = true; return; }
+    var i = 0, t = null, on = false, paused = false;
+    function reset(){ fv.classList.add("nt"); ctl.classList.add("nt"); show(0); fv.offsetWidth; fv.classList.remove("nt"); ctl.classList.remove("nt"); }
+    function next(){
+      if(i >= plan.length){
+        fv.classList.add("out");
+        t = setTimeout(function(){ reset(); fv.classList.remove("out"); i = 1; t = setTimeout(next, plan[0]); }, 600);
+        return;
+      }
+      var n = i++;
+      if(n === 0) reset(); else show(n);
+      t = setTimeout(next, plan[n]);
+    }
+    function play(){ if(on || paused) return; on = true; i = 0; next(); }
+    function stop(){ on = false; clearTimeout(t); }
+    reset();
+    if("IntersectionObserver" in window){
+      new IntersectionObserver(function(es){ es[0].isIntersecting ? play() : stop(); }, {threshold:.4}).observe(wrap);
+    } else play();
+    pz.addEventListener("click", function(){
+      paused = !paused; ctl.classList.toggle("paused", paused);
+      pz.setAttribute("aria-label", paused ? "Play the animation" : "Pause the animation");
+      if(paused){ clearTimeout(t); } else { on = true; next(); }
+    });
+  });
+})();
+
+/* Ролик Draw your story: выноска загорается, когда перо доходит до её места
+   (секунды — из work/story/video.py), и гаснет вместе с путём в конце круга.
+   Кто просил меньше движения — видит постер и все выноски сразу. */
+(function(){
+  var sec = document.getElementById("story"); if(!sec) return;
+  var v = sec.querySelector("video"), AT = [0.8, 3.05, 3.46, 7.3], FADE = 9.4;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){ v.removeAttribute("autoplay"); v.pause(); return; }
+  var els = [].map.call(AT, function(_, i){ return sec.querySelectorAll('[data-i="' + i + '"]'); });
+  var subs = [].slice.call(sec.querySelectorAll("[data-s]"));
+  function show(){
+    var t = v.currentTime;
+    els.forEach(function(list, i){ var on = t >= AT[i] && t < FADE; list.forEach(function(e){ e.classList.toggle("on", on); }); });
+    /* телефон: под роликом одна заметка — последняя, до которой дошло перо */
+    var cur = 0; AT.forEach(function(a, i){ if(t >= a) cur = i; });
+    subs.forEach(function(e){ e.classList.toggle("cur", +e.getAttribute("data-s") === cur); });
+  }
+  /* кадр за кадром — чтобы выноска не опаздывала; timeupdate — запасной ход,
+     если браузер придерживает кадры (фоновая вкладка) */
+  function tick(){ show(); if(!v.paused) requestAnimationFrame(tick); }
+  v.addEventListener("timeupdate", show);
+  v.addEventListener("playing", function(){ sec.classList.add("play"); tick(); });
+})();
+/* Гифка Make a GIF: год и точка на шкале идут за роликом. Ролик собран
+   make_video.py из кадров через 10 лет без остановок (шаг = переходу = P):
+   кадр i целиком виден в i·P. Первый и последний год повторены HOLD раз —
+   на них ролик стоит. Карта перетекает от кадра к кадру, а год листается по одному
+   (1500, 1501, 1502…) и точка едет вместе с ним — без ступенек. */
+(function(){
+  var sec = document.getElementById("gif"); if(!sec) return;
+  var v = sec.querySelector("video"), yr = sec.querySelector(".yr"), tl = sec.querySelector(".tl");
+  var Y0 = 1500, Y1 = 1850, STEP = 10, P = 0.5, HOLD = 4, FR = [], y;
+  for(y = 1; y < HOLD; y++) FR.push(Y0);   /* 1500 стоит HOLD кадров вместе с первым */
+  for(y = Y0; y <= Y1; y += STEP) FR.push(y);
+  for(y = 0; y < HOLD; y++) FR.push(Y1);
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){ v.removeAttribute("autoplay"); v.pause(); return; }
+  var shown = yr.textContent;
+  function show(){
+    var f = Math.min(v.currentTime / P, FR.length - 1), a = Math.floor(f), b = Math.min(a + 1, FR.length - 1);
+    var cur = FR[a] + (FR[b] - FR[a]) * (f - a);
+    tl.style.setProperty("--p", ((cur - Y0) / (Y1 - Y0) * 100) + "%");
+    var y = String(Math.round(cur));
+    if(y !== shown){ shown = y; yr.textContent = y; }
+  }
+  function tick(){ show(); if(!v.paused) requestAnimationFrame(tick); }
+  v.addEventListener("timeupdate", show);
+  v.addEventListener("playing", tick);
+  v.addEventListener("seeked", show);
+})();
+/* Экран гифки: год плашкой и полоса на самой гифке, курсор на ленте эпох и подсветка
+   кадра эпохи повторяют .yr и .tl, которые ведёт скрипт гифки выше (его не трогаем — просто следим). */
+(function(){
+  var sec = document.getElementById("gif"); if(!sec || !window.MutationObserver) return;
+  var yr = sec.querySelector(".yr"), tl = sec.querySelector(".tl"), gy = sec.querySelector(".gy"), bar = sec.querySelector(".gbar");
+  var ab = sec.querySelector(".ab"), em = ab.querySelector(".cursor em"), keys = [].slice.call(ab.querySelectorAll(".key")), ERA = [1526, 1755, 1803];
+  new MutationObserver(function(){
+    var y = +yr.textContent, e = 0;
+    gy.textContent = em.textContent = yr.textContent;
+    ERA.forEach(function(x, i){ if(y >= x) e = i + 1; });
+    keys.forEach(function(k, i){ k.classList.toggle("on", i === e); });
+  }).observe(yr, {childList:true, characterData:true, subtree:true});
+  new MutationObserver(function(){ var p = tl.style.getPropertyValue("--p"); bar.style.setProperty("--p", p); ab.style.setProperty("--p", p); }).observe(tl, {attributes:true, attributeFilter:["style"]});
+})();
+/* Меню шапки — как на Maps. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\bsigned-in\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+<script>
+/* Сборка экранов при прокрутке (8 декабря 2026): см. CSS «сборка при прокрутке».
+   Части экрана получают .asm-a, экран — .asm; .on ставится один раз, когда экран
+   доходит до окна. Карточки галереи, пересобранные вкладками, класса не имеют
+   и появляются как раньше. */
+(function(){
+  var parts = {
+    ".ft": ".ft-in, .ft-tx, .ft-v",
+    ".pop": ".pop-h, .pop-g .pc",
+    ".st": ".st-t, .vid",
+    ".gf": ".tx, .ab, .g",
+    ".br": ".br-t",
+    ".end": ".end-in"
+  };
+  var secs = [];
+  Object.keys(parts).forEach(function(k){
+    document.querySelectorAll("main > section" + k).forEach(function(sec){
+      sec.classList.add("asm");
+      sec.querySelectorAll(parts[k]).forEach(function(el){ el.classList.add("asm-a"); });
+      secs.push(sec);
+    });
+  });
+  /* Проверка по прокрутке, а не IntersectionObserver: наблюдатель молчит
+     во фоновой вкладке и встроенных просмотрщиках, и экран оставался пустым. */
+  var left = secs.slice();
+  function check(){
+    /* экран собирается, когда его верх дошёл до 65% окна: на глазах, а не до прихода (было 88%) */
+    var line = window.innerHeight * 0.65;
+    left = left.filter(function(sec){
+      if(sec.getBoundingClientRect().top < line){ sec.classList.add("on"); return false; }
+      return true;
+    });
+    if(!left.length){ removeEventListener("scroll", tick); removeEventListener("resize", tick); }
+  }
+  function tick(){ check(); }
+  addEventListener("scroll", tick, {passive:true});
+  addEventListener("resize", tick);
+  check();
+})();
+</script>
+</body>
+</html>
