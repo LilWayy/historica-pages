@@ -544,7 +544,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   min-height:min(86vh, 820px); padding:calc(var(--head) + var(--s-40)) var(--pad) var(--s-64)}
 .hero h1{font:400 clamp(48px, 5.6vw, 80px)/1.05 var(--serif)}
 .hero-in{grid-column:1 / 7}
-.tmachine, .vruler{grid-column:8 / -1}
+.tmachine{grid-column:8 / -1}
 .hero p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2)}
 
 /* A: «Машина времени» */
@@ -558,15 +558,6 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
 @media (prefers-reduced-motion: reduce){ .tm-frames img{transition:none} }
 
-/* B: вертикальная шкала с цифрами */
-.vruler{display:none; position:relative; padding-left:var(--s-40); border-left:1px solid var(--track)}
-.vruler div{position:relative; padding:var(--s-24) 0}
-.vruler div::before{content:""; position:absolute; left:calc(-1 * var(--s-40)); top:calc(var(--s-24) + 28px); width:var(--s-24); height:1px; background:var(--white)}
-.vruler b{display:block; font:400 clamp(40px, 4.4vw, 64px)/1 var(--serif)}
-.vruler span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
-.hero-b .tmachine{display:none}
-.hero-b .vruler{display:block}
-.hero-b .ruler{display:none}
 
 /* 2. цифры — деления шкалы */
 .ruler{position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--gutter); margin:0 var(--pad); padding-bottom:var(--s-24)}
@@ -575,15 +566,6 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .tick::after{content:""; position:absolute; left:0; bottom:calc(-1 * var(--s-24)); width:1px; height:var(--s-24); background:var(--white)}
 .tick b{display:block; font:var(--ts-h2); font-variant-numeric:lining-nums}
 .tick span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
-
-/* переключатель вариантов — только прототип */
-.proto-switch{position:fixed; z-index:30; left:50%; bottom:var(--s-24); transform:translateX(-50%); display:flex; align-items:center; gap:var(--s-4);
-  padding:var(--s-4) var(--s-4) var(--s-4) var(--s-16); border-radius:var(--r-pill); border:1px solid var(--glass-stroke);
-  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); box-shadow:var(--shadow-m)}
-.proto-switch span{font:var(--ts-small); color:var(--text-2); margin-right:var(--s-8); white-space:nowrap}
-.proto-switch button{height:var(--ctl-s); padding:0 var(--s-16); border:0; border-radius:var(--r-pill); background:none; color:var(--white); font:var(--ts-small-m); cursor:pointer; white-space:nowrap}
-.proto-switch button:hover{background:var(--hover)}
-.proto-switch button[aria-pressed="true"]{background:var(--white); color:var(--navy)}
 
 /* общий ритм блоков */
 .block{padding:var(--s-80) var(--pad) 0}
@@ -758,7 +740,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:0; transform:var(--from)} /* финал — сам себе часть */
 main.about{overflow-x:clip}
 .hero-in{--from:translateX(-48px)}
-.tmachine, .vruler{--from:translateX(48px); --d:150ms}
+.tmachine{--from:translateX(48px); --d:150ms}
 .ruler .tick{--from:translateY(24px)}
 .ruler .tick:nth-child(2){--d:120ms} .ruler .tick:nth-child(3){--d:240ms}
 .mission-in{--from:translateY(56px) scale(.97)}
@@ -788,7 +770,7 @@ main.about{overflow-x:clip}
   /* команда: на планшете две в ряд — в три рядом с «Bio →» имя ломалось в три строки */
   .cards.three{grid-template-columns:1fr}
   .hero{min-height:0}
-  .tmachine, .vruler{grid-column:1 / 9} /* 8 из 12 колонок: кадр не во всю ширину планшета */
+  .tmachine{grid-column:1 / 9} /* 8 из 12 колонок: кадр не во всю ширину планшета */
   .team{grid-template-columns:repeat(2, minmax(0, 1fr))}
 }
 @media (max-width: 700px){
@@ -824,8 +806,8 @@ main.about{overflow-x:clip}
   .br{height:440px}
   .br-cap{bottom:var(--s-48)}
   /* на телефоне части въезжают снизу, а не сбоку */
-  .hero-in, .tmachine, .vruler, .mission-text, .compare.asm-a{--from:translateY(24px)}
-  .tmachine, .vruler{grid-column:1 / -1}
+  .hero-in, .tmachine, .mission-text, .compare.asm-a{--from:translateY(24px)}
+  .tmachine{grid-column:1 / -1}
 }
 </style>
 </head>
@@ -975,12 +957,6 @@ main.about{overflow-x:clip}
         <div class="tm-year" aria-hidden="true">2000 BC</div>
       </div>
     </figure>
-    <!-- вариант B: цифры — деления вертикальной шкалы справа -->
-    <div class="vruler" aria-label="Historica in numbers">
-      <div><b>36,400</b><span>points of interest</span></div>
-      <div><b>232,900+</b><span>historical records</span></div>
-      <div><b>20,013,000+</b><span>years of historical records</span></div>
-    </div>
   </section>
 
   <!-- 2. Цифры — как деления на шкале времени: линия, засечка, число над ней -->
@@ -1279,13 +1255,6 @@ main.about{overflow-x:clip}
 
 </main>
 
-<!-- Только для прототипа: выбрать вариант первого экрана. В Figma и на сайт не идёт. -->
-<div class="proto-switch" role="group" aria-label="First screen variant">
-  <span>First screen</span>
-  <button type="button" data-v="a">A · Time machine</button>
-  <button type="button" data-v="b">B · Numbers</button>
-</div>
-
 <footer class="site-foot">
   <div class="foot-top">
     <a class="foot-logo" href="https://www.historica.org/">
@@ -1425,13 +1394,6 @@ main.about{overflow-x:clip}
 })();
 </script>
 <script>
-/* About us: вариант первого экрана — переключатель внизу экрана (только в прототипе) и ?hero=b */
-(function(){ var m=document.querySelector("main.about"), sw=document.querySelector(".proto-switch");
-  function set(v){ m.classList.toggle("hero-b", v==="b");
-    sw.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===v); });
-    history.replaceState(null, "", v==="b" ? "?hero=b" : location.pathname); }
-  sw.addEventListener("click", function(e){ var b=e.target.closest("button"); if(b){ set(b.dataset.v); scrollTo({top:0, behavior:"smooth"}); } });
-  set(/[?&]hero=b\b/.test(location.search) ? "b" : "a"); })();
 /* «Машина времени»: год меняется сам; нажали на год — перешли и пауза 8 с */
 (function(){ var tm=document.querySelector(".tmachine"); if(!tm) return;
   var imgs=tm.querySelectorAll(".tm-frames img"), year=tm.querySelector(".tm-year"),
@@ -1468,7 +1430,7 @@ document.querySelectorAll(".flip:not(.tbc)").forEach(function(c){
 /* сборка экранов при прокрутке — как в Map Builder: проверка по прокрутке, не IntersectionObserver
    (он молчит в фоновой вкладке и встроенных просмотрщиках) */
 (function(){
-  var parts={".hero":".hero-in, .tmachine, .vruler", ".ruler":".tick", ".mission":".mission-in, .mission-text, .compare",
+  var parts={".hero":".hero-in, .tmachine", ".ruler":".tick", ".mission":".mission-in, .mission-text, .compare",
     ".br":".br-t", ".block:not(.mission):not(.authors)":"> .kicker, > h2, > .lead, .card, .flip, .qa",
     ".authors":".authors-text, .author:nth-child(-n+6)", ".outro":""};
   var secs=[], reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
