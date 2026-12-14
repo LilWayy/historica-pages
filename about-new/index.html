@@ -1,0 +1,1499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"> <!-- без значка: иначе браузер просит favicon.ico и пишет 404 в консоль -->
+<title>About us | Historica</title>
+<!-- Метка «скрипты работают». Без неё страница показывается неподвижной:
+     просмотрщики в мессенджерах и «Файлах» iPhone скрипты не выполняют,
+     и раньше на их месте был пустой синий экран (4 декабря 2026). -->
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Шрифты как на historica.org: заголовки EB Garamond, текст Roboto (Light — основной) -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Шаблон страницы сайта (site-kit) =====
+   Пустая страница в стиле Maps и Map Builder: шапка, меню, вход, подвал.
+   Новая страница = копия этого файла; своё содержимое — в <main> и в блок
+   «СВОИ СТИЛИ СТРАНИЦЫ» внизу. Общие блоки между метками не правим руками:
+   их пишет design-tokens/sync_tokens.py из design-tokens/shared.css. */
+:root{
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+  --pad: max(32px, calc((100vw - var(--container)) / 2));  /* поле: колонка 1200, не уже 32 */
+  --head: 120px;
+  --screen: 100vh;
+}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)}
+a{color:inherit}
+
+/* ---------- шапка: закреплена, прозрачная с затемнением сверху ---------- */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный */
+  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — ещё и в меню профиля; в шапке — кнопка .donate (блок ниже) */
+.signed-in .head-cta > .btn:not(.solid):not(.donate),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login):not(.donate){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ---------- донат в шапке: всегда на виду (14 декабря 2026) ----------
+   Был в шапке только у гостя и уже 1280 уходил в бургер; с Log in и у вошедшего —
+   только в подвале и в меню профиля. Андрей: донат должен быть сразу. Теперь кнопка
+   .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
+   уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
+   стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 var(--s-16)}
+.btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+@media (max-width: 1439px){
+  .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+  .head-cta > .btn.donate span{display:none}
+}
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 var(--s-16); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+/* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
+   справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
+@media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
+@media (min-width: 768px) and (max-width: 1119px){ .signed-in .head-cta > .btn.donate{display:none} }
+@media (max-width: 560px){ .signed-in .head-cta > .btn.donate, .guest-login .head-cta > .btn.donate{display:none} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+
+/* появление шапки */
+@keyframes head-in{from{opacity:0; transform:translateY(-14px)}}
+.js .site-head{animation: head-in var(--dur-5) var(--ease-out) .15s backwards}
+@media (prefers-reduced-motion: reduce){ .js .site-head{animation:none} }
+
+/* ---------- содержимое страницы ----------
+   Отступ сверху — под закреплённую шапку. */
+main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) - 200px)}
+
+/* ---------- подвал: рельеф и зерно поверх --deep ---------- */
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+.site-foot::before, .site-foot::after{content:""; position:absolute; inset:0; pointer-events:none}
+.site-foot::before{background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+.site-foot::after{opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot > *{position:relative; z-index:1}
+
+/* ---------- шапка на узких экранах ----------
+   Уже 1280 «Make a Donation» уходит в меню, уже 1120 — вкладки. */
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid):not(.donate):not(.login){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+@media (max-width: 1000px){ :root{--pad:32px; --head:80px} }
+@media (max-width: 560px){
+  :root{--pad:16px}
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta .btn{padding:0 var(--s-16)}
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))}
+  .menu-panel .btn{padding:0 var(--s-16)}
+
+  /* подвал на телефоне — как на сайте: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{margin-bottom:var(--s-8)}
+  .foot-bottom a{order:-1; font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+
+/* ================= СВОИ СТИЛИ СТРАНИЦЫ ================= */
+/* ---------- About us (прототип, 14 декабря 2026) ----------
+   Вариант A «коротко и ясно» + от B: первый экран на кадре карты,
+   цифры — деления шкалы времени. Новых цветов нет: песочный --accent —
+   из Maps (главная кнопка на сцене). Текст кнопок и заголовков — черновик. */
+:root{
+  --accent:#E2B867;
+  /* сетка 12 (--container 1200, --gutter 24): ширина колонки и пролёты по N колонок.
+     Нужны для max-width текста: на узком экране 100% всё равно меньше. */
+  --colw: calc((var(--container) - 11 * var(--gutter)) / 12);
+  --span-6: calc(6 * var(--colw) + 5 * var(--gutter));
+  --span-8: calc(8 * var(--colw) + 7 * var(--gutter));
+  /* В шаблоне этих двух нет (в Maps они свои, в начале файла), а меню и окно входа
+     ссылаются на --panel — без него панель меню прозрачная. Чинить в shared.css. */
+  --panel: rgba(18,44,81,0.8);
+  --text-glow: 0 1px 12px rgba(11,30,58,0.6);
+}
+main.about{padding:0}
+/* надзаголовок — песочный, как .ov в Map Builder: акцент на малой площади */
+.about .kicker{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.about h1{font:var(--ts-h1); margin-top:var(--s-16); text-wrap:balance}
+.about h2{font:var(--ts-h2); margin-top:var(--s-16); text-wrap:balance}
+.about .lead{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-2); max-width:var(--span-8)}
+.about .actions{display:flex; flex-wrap:wrap; gap:var(--s-16); margin-top:var(--s-40)}
+.btn.solid.accent{background:var(--accent); border-color:var(--accent); color:var(--navy)}
+.btn.solid.accent:hover{filter:brightness(1.08)}
+
+
+/* фон всей страницы — рельеф и зерно, как в Map Builder и в подвале */
+html{background:var(--deep)}
+body{background:transparent}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.08;
+  background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot{background:transparent}
+.site-foot::before, .site-foot::after{display:none}
+
+/* 1. первый экран: текст слева, справа — вариант */
+/* сетка 12: текст — колонки 1–6, «Машина времени» — 8–12 (5 колонок), колонка 7 — воздух */
+.hero{display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); row-gap:var(--s-48); align-items:center;
+  min-height:min(86vh, 820px); padding:calc(var(--head) + var(--s-40)) var(--pad) var(--s-64)}
+.hero h1{font:400 clamp(48px, 5.6vw, 80px)/1.05 var(--serif)}
+.hero-in{grid-column:1 / 7}
+.tmachine, .vruler{grid-column:8 / -1}
+.hero p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2)}
+
+/* A: «Машина времени» */
+.tmachine{margin:0; width:100%}
+.tm-frames{position:relative; aspect-ratio:4/5; border-radius:var(--r-l); overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-l); background:var(--navy)}
+.tm-frames img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity var(--dur-6) var(--ease)}
+.tm-frames img.on{opacity:1}
+/* год — плашка из Map Builder (.gf .gy): материал панели, левый верхний угол */
+.tm-year{position:absolute; z-index:1; left:var(--s-16); top:var(--s-16); display:flex; align-items:center; height:var(--s-40); padding:0 var(--s-16);
+  border:1px solid var(--line); border-radius:var(--r-m); font:var(--ts-num); font-variant-numeric:tabular-nums;
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+@media (prefers-reduced-motion: reduce){ .tm-frames img{transition:none} }
+
+/* B: вертикальная шкала с цифрами */
+.vruler{display:none; position:relative; padding-left:var(--s-40); border-left:1px solid var(--track)}
+.vruler div{position:relative; padding:var(--s-24) 0}
+.vruler div::before{content:""; position:absolute; left:calc(-1 * var(--s-40)); top:calc(var(--s-24) + 28px); width:var(--s-24); height:1px; background:var(--white)}
+.vruler b{display:block; font:400 clamp(40px, 4.4vw, 64px)/1 var(--serif)}
+.vruler span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+.hero-b .tmachine{display:none}
+.hero-b .vruler{display:block}
+.hero-b .ruler{display:none}
+
+/* 2. цифры — деления шкалы */
+.ruler{position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--gutter); margin:0 var(--pad); padding-bottom:var(--s-24)}
+.ruler::after{content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--track)}
+.tick{position:relative; padding-bottom:var(--s-24)}
+.tick::after{content:""; position:absolute; left:0; bottom:calc(-1 * var(--s-24)); width:1px; height:var(--s-24); background:var(--white)}
+.tick b{display:block; font:var(--ts-h2); font-variant-numeric:lining-nums}
+.tick span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+
+/* переключатель вариантов — только прототип */
+.proto-switch{position:fixed; z-index:30; left:50%; bottom:var(--s-24); transform:translateX(-50%); display:flex; align-items:center; gap:var(--s-4);
+  padding:var(--s-4) var(--s-4) var(--s-4) var(--s-16); border-radius:var(--r-pill); border:1px solid var(--glass-stroke);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); box-shadow:var(--shadow-m)}
+.proto-switch span{font:var(--ts-small); color:var(--text-2); margin-right:var(--s-8); white-space:nowrap}
+.proto-switch button{height:var(--ctl-s); padding:0 var(--s-16); border:0; border-radius:var(--r-pill); background:none; color:var(--white); font:var(--ts-small-m); cursor:pointer; white-space:nowrap}
+.proto-switch button:hover{background:var(--hover)}
+.proto-switch button[aria-pressed="true"]{background:var(--white); color:var(--navy)}
+
+/* общий ритм блоков */
+.block{padding:var(--s-80) var(--pad) 0}
+.cards{display:grid; gap:var(--gutter); margin-top:var(--s-40)}
+.cards.three{grid-template-columns:repeat(3, 1fr)}
+/* карточки с общими рядами (subgrid): иконка · заголовок · описание · линия+подпись.
+   У первой подпись в две строки — линия всё равно на одной высоте у всех трёх.
+   Подпись — .aud, не .who: .who занят меню профиля в шапке (там свои поля 8). */
+.cards.three{grid-auto-rows:auto}
+.card{
+  padding:var(--s-32); border-radius:var(--r-l); border:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:0; align-content:start
+}
+.card .ico{width:var(--icon-l); height:var(--icon-l)}
+.card h3{margin-top:var(--s-24); font:var(--ts-label-l)}
+.card p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-2)}
+.card .aud{margin-top:var(--s-24); padding-top:var(--s-16); border-top:1px solid var(--line); font:var(--ts-small); color:var(--text-2)}
+
+/* 3. миссия: текст + картинка в рамке */
+/* сетка 12: текст — колонки 1–5, картинка — 7–12 (6 колонок) */
+/* миссия — залитый контейнер, как экран функции в Map Builder: «здесь работает инструмент».
+   Контейнер на --card-in шире сетки с каждой стороны, содержимое остаётся на сетке. */
+:root{--card-in:var(--s-48); --card-side:max(var(--s-16), calc(var(--pad) - var(--card-in)))}
+.block.mission{padding-left:var(--card-side); padding-right:var(--card-side)}
+.mission-in{max-width:calc(var(--container) + 2 * var(--card-in)); margin:0 auto; padding:var(--card-in);
+  border-radius:var(--r-l); border:1px solid var(--line); background:var(--panel); box-shadow:var(--shadow-l);
+  -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); row-gap:var(--s-40); align-items:center}
+.mission-text{grid-column:1 / 6}
+.compare{grid-column:7 / -1}
+.mission p{margin-top:var(--s-24); font:var(--ts-lead)}
+.mission p.sub{margin-top:var(--s-16); font:var(--ts-body); color:var(--text-2)}
+@property --x{syntax:"<percentage>"; inherits:true; initial-value:100%}
+.compare{--x:100%; position:relative; margin:0; border-radius:var(--r-l); overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-l); aspect-ratio:16/9;
+  animation:wipe 9s var(--ease) infinite}
+/* география (держим) → карта проявляется слева направо (держим) → обратно */
+@keyframes wipe{0%,12%{--x:100%} 42%,70%{--x:0%} 100%{--x:100%}}
+.compare img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.compare .before{clip-path:inset(0 0 0 calc(100% - var(--x)))}
+.compare .handle{position:absolute; top:0; bottom:0; left:calc(100% - var(--x)); width:2px; margin-left:-1px; background:var(--white); box-shadow:var(--marker-ring); pointer-events:none}
+@media (prefers-reduced-motion: reduce){ .compare{animation:none; --x:50%} }
+.compare .tag{position:absolute; top:var(--s-12); padding:var(--s-4) var(--s-12); border-radius:var(--r-pill); font:var(--ts-small-m); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); pointer-events:none}
+.compare .tag.l{left:var(--s-12)} .compare .tag.r{right:var(--s-12)}
+
+/* 5. команда: перевёртыш. Обе стороны в одной ячейке сетки — высота карточки
+   по большей стороне, поэтому длинное описание не обрезается. */
+.team{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--gutter); margin-top:var(--s-40)}
+.flip{perspective:1400px; cursor:pointer}
+.flip.tbc{cursor:default}
+.flip-in, .flip{display:grid}
+.face{grid-area:1 / 1; position:relative; display:flex; flex-direction:column; border-radius:var(--r-l); border:1px solid var(--line); overflow:hidden;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden; transition:transform var(--dur-5) var(--ease-out)}
+.front{background:var(--navy)}
+.back{transform:rotateY(180deg); padding:var(--s-24); background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.flip.on .front{transform:rotateY(-180deg)}
+.flip.on .back{transform:rotateY(0)}
+.ph{display:block; flex:1 0 auto; aspect-ratio:1; min-height:0; background:var(--navy)}
+.ph img{width:100%; height:100%; object-fit:cover; display:block}
+.ph.none{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--s-12); color:var(--text-3);
+  background:radial-gradient(circle at 50% 40%, rgba(255,255,255,0.06), transparent 65%), var(--navy)}
+.ph.none svg{width:35%; height:auto}
+.ph.none i{font:var(--ts-small); font-style:normal}
+/* имя и роль слева, «Bio →» справа по центру этого блока; длинное имя переносится, кнопка стоит */
+.who-row{display:flex; align-items:center; gap:var(--s-12); padding:var(--s-16)}
+.who-txt{flex:1; min-width:0}
+.who-txt b{display:block; font:var(--ts-label)}
+.who-txt .role{display:block; margin-top:var(--s-4); font:var(--ts-small); color:var(--text-2)}
+.flip.tbc .role{color:var(--text-3)}
+.flip-btn{display:flex; align-items:center; justify-content:center; width:var(--ctl-s); height:var(--ctl-s); padding:0; border-radius:var(--r-round); cursor:pointer; color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); transition:background var(--dur-2) var(--ease)}
+.flip-btn svg{width:var(--icon-s); height:var(--icon-s)}
+/* на лице — «Bio →» (круглый значок со стрелками читался как «обновить», Андрей); на обороте — «×» */
+.flip-btn.bio{width:auto; gap:var(--s-8); padding:0 var(--s-12) 0 var(--s-16); border-radius:var(--r-pill); font:var(--ts-small-m)}
+.front .flip-btn{flex:none}
+.flip:hover .front .flip-btn, .flip-btn:hover{background:var(--glass-hover)}
+.flip-btn:focus-visible, .li:focus-visible{outline:var(--focus); outline-offset:2px}
+.back b{font:var(--ts-label)}
+.back p{margin-top:var(--s-12); font:var(--ts-small); color:var(--text-2); flex:1}
+.back-foot{display:flex; align-items:center; justify-content:space-between; gap:var(--s-12); margin-top:var(--s-16)}
+.li{display:inline-flex; align-items:center; gap:var(--s-8); font:var(--ts-small-m); text-decoration:none; padding:var(--s-8) var(--s-12) var(--s-8) var(--s-8); margin-left:calc(-1 * var(--s-8)); border-radius:var(--r-m)}
+.li:hover{background:var(--hover)}
+.li svg{width:var(--icon-s); height:var(--icon-s)}
+@media (prefers-reduced-motion: reduce){ .face{transition:opacity var(--dur-2) linear} .flip.on .front{opacity:0} }
+
+/* 6. авторы: строки «фото · имя · откуда».
+   По сетке 12: текст — 4 колонки, список — 8 (две колонки по 4). Строки, поиск
+   и кнопки стоят на тех же линиях колонок. Раскрытый список растёт на месте,
+   текст слева при этом едет вместе с прокруткой. */
+.authors{display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); align-items:start; scroll-margin-top:var(--head)}
+.authors-text{grid-column:1 / 5}
+.authors-box{grid-column:5 / -1}
+.authors.open .authors-text{position:sticky; top:calc(var(--head) + var(--s-24))}
+.author-list{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--s-8) var(--gutter)}
+.author{display:flex; align-items:center; gap:var(--s-16); padding:var(--s-12); border-radius:var(--r-l); text-decoration:none; transition:background var(--dur-2) var(--ease)}
+.author:hover{background:var(--hover)}
+.author img{flex:none; width:56px; height:56px; border-radius:var(--r-round); object-fit:cover; background:var(--navy)}
+.author span{min-width:0}
+.author b{display:block; font:var(--ts-label)}
+.author i{display:block; margin-top:var(--s-4); font:var(--ts-small); font-style:normal; color:var(--text-2)}
+.author:focus-visible{outline:var(--focus); outline-offset:2px}
+.authors:not(.open) .author.more, .author[hidden]{display:none}
+/* поиск и группы — только в раскрытом списке */
+.authors-tools{display:flex; flex-direction:column; gap:var(--s-16); margin-bottom:var(--s-24)}
+.authors-tools[hidden], .a-empty[hidden]{display:none}
+.a-search{position:relative; display:block; width:calc((100% - var(--gutter)) / 2)}
+.a-search svg{position:absolute; left:var(--s-16); top:50%; width:var(--icon-s); height:var(--icon-s); transform:translateY(-50%); color:var(--text-3); pointer-events:none}
+.a-search svg *{stroke-width:var(--icon-stroke); vector-effect:non-scaling-stroke}
+.a-search input{width:100%; height:var(--ctl); padding:0 var(--s-16) 0 calc(var(--s-16) + var(--icon-s) + var(--s-12)); border-radius:var(--r-m);
+  font:var(--ts-body); color:var(--white); background:var(--hover); border:1px solid var(--glass-stroke); outline:none; -webkit-appearance:none; appearance:none}
+.a-search input::placeholder{color:var(--text-3)}
+.a-search input:hover{border-color:var(--stroke)}
+.a-search input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+/* группы — чипс из системы (components.html, Chip / Outline): выбранный — светлая подложка, не красная */
+.a-groups{display:flex; flex-wrap:wrap; gap:var(--s-8)}
+.chip{display:inline-flex; align-items:center; gap:var(--s-8); height:34px; padding:0 var(--s-16); border-radius:var(--r-m); border:1px solid var(--stroke);
+  background:none; color:var(--white); font:var(--ts-small-m); cursor:pointer; white-space:nowrap; transition:background var(--dur-2) var(--ease)}
+.chip span{font:var(--ts-small); color:var(--text-3)}
+.chip:hover{background:var(--hover)}
+.chip[aria-pressed="true"]{background:var(--selected); border-color:var(--selected); color:var(--navy)}
+.chip[aria-pressed="true"] span{color:var(--navy); opacity:var(--o-3)}
+.chip:active{transform:scale(0.98)}
+.a-empty{padding:var(--s-12); font:var(--ts-body); color:var(--text-2)}
+.authors-foot{display:flex; flex-wrap:wrap; gap:var(--s-16); margin-top:var(--s-24)}
+.authors-foot .btn{gap:var(--s-8)}
+.a-toggle svg{width:var(--icon-s); height:var(--icon-s); transition:transform var(--dur-2) var(--ease)}
+.a-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* 7. FAQ — аккордеон */
+/* вопросы — во всю колонку 1200; ответ — 8 колонок, длинная строка на 1200 не читается */
+.qa{margin-top:var(--s-40); border-top:1px solid var(--line)}
+.qa details{border-bottom:1px solid var(--line)}
+.qa summary{list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:var(--s-24); padding:var(--s-24) 0; font:var(--ts-lead)}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::after{content:"+"; flex:none; width:var(--ctl-s); height:var(--ctl-s); display:flex; align-items:center; justify-content:center;
+  border-radius:var(--r-round); border:1px solid var(--glass-stroke); font:300 24px/1 var(--sans); transition:transform var(--dur-2) var(--ease)}
+.qa details[open] summary::after{transform:rotate(45deg)}
+.qa summary:hover::after{background:var(--hover)}
+.qa summary:focus-visible{outline:var(--focus); outline-offset:2px}
+.qa p{padding:0 0 var(--s-24); max-width:var(--span-8); font:var(--ts-body); color:var(--text-2)}
+
+/* 8. финал */
+.outro{margin:var(--s-80) var(--pad) var(--s-80); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.outro{position:relative; overflow:hidden; isolation:isolate}
+.outro-map{position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover}
+.outro::before{content:""; position:absolute; inset:0; z-index:-1; background:rgba(11,30,58,.5)} /* то же затемнение, что у передышки */
+.outro h2, .outro p{text-shadow:var(--text-halo)}
+.outro h2{margin-top:0}
+.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-2)}
+.outro .actions{justify-content:center}
+
+/* передышка (из Map Builder): карта во всю ширину, одна строка, карта медленно приближается.
+   Края растворяются в фоне маской — без коробки. */
+.br{position:relative; height:640px; margin-top:var(--s-80); overflow:hidden; display:flex; align-items:center; justify-content:center;
+  -webkit-mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent)}
+.br-img{position:absolute; inset:0; background:url(../map-builder-new/media/style-satellite.jpg) center / cover no-repeat; animation:br-zoom 40s var(--ease) infinite alternate}
+/* готовый стиль карты Satellite из Map Builder, 2400px: чёткий на 1440 и на ретине; приближение лёгкое */
+@keyframes br-zoom{from{transform:scale(1)} to{transform:scale(1.04)}}
+@media (prefers-reduced-motion: reduce){ .br-img{animation:none} }
+.br::before{content:""; position:absolute; inset:0; z-index:1; background:rgba(11,30,58,.5)} /* то же затемнение, что в Map Builder */
+.br-t{position:relative; z-index:2; padding:0 var(--pad); text-align:center}
+.br-t h2{font:var(--ts-h1); text-wrap:balance; text-shadow:var(--text-halo)}
+.br-cap{position:absolute; z-index:2; right:var(--pad); bottom:var(--s-80); font:var(--ts-caption); color:var(--text-2)}
+.br + .block{padding-top:var(--s-48)}
+
+/* сборка при прокрутке (как в Map Builder, 8 декабря 2026): экран собирается один раз,
+   когда его верх доходит до 65% окна. Части получают .asm-a, экран — .asm, затем .on.
+   Без скриптов и при «меньше движения» всё стоит на месте сразу. */
+.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out); transition-delay:var(--d, 0ms)}
+.js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:0; transform:var(--from)} /* финал — сам себе часть */
+main.about{overflow-x:clip}
+.hero-in{--from:translateX(-48px)}
+.tmachine, .vruler{--from:translateX(48px); --d:150ms}
+.ruler .tick{--from:translateY(24px)}
+.ruler .tick:nth-child(2){--d:120ms} .ruler .tick:nth-child(3){--d:240ms}
+.mission-in{--from:translateY(56px) scale(.97)}
+.mission-text{--from:translateX(-48px); --d:180ms}
+.compare.asm-a{--from:translateX(48px); --d:300ms; transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out), --x 0s}
+.br-t{--from:translateY(24px); --d:150ms}
+.block > .kicker, .block > h2, .block > .lead, .authors-text, .qa, .outro{--from:translateY(24px)}
+.block > h2{--d:60ms} .block > .lead{--d:120ms} .qa{--d:120ms}
+.card, .flip, .author{--from:translateY(40px) scale(.96)}
+.card:nth-child(2), .flip:nth-child(2), .author:nth-child(2){--d:80ms}
+.card:nth-child(3), .flip:nth-child(3), .author:nth-child(3){--d:160ms}
+.flip:nth-child(4), .author:nth-child(4){--d:240ms}
+.flip:nth-child(5), .author:nth-child(5){--d:320ms}
+.flip:nth-child(6), .author:nth-child(6){--d:400ms}
+.flip:nth-child(n+7){--d:480ms}
+/* шкала цифр прорисовывается слева направо, засечки встают за ней */
+.ruler::after{transform-origin:0 50%; transition:transform var(--dur-6) var(--ease-out)}
+.js .ruler.asm:not(.on)::after{transform:scaleX(0)}
+@media (prefers-reduced-motion: reduce){ .asm-a, .ruler::after{transition:none} .js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:1; transform:none} .js .ruler.asm:not(.on)::after{transform:none} }
+
+@media (max-width: 1000px){
+  .mission-text, .compare, .hero-in{grid-column:1 / -1}
+  .br{height:480px}
+  .authors{row-gap:var(--s-40)}
+  .authors-text, .authors-box{grid-column:1 / -1}
+  .authors.open .authors-text{position:static}
+  /* команда: на планшете две в ряд — в три рядом с «Bio →» имя ломалось в три строки */
+  .cards.three{grid-template-columns:1fr}
+  .hero{min-height:0}
+  .tmachine, .vruler{grid-column:1 / 9} /* 8 из 12 колонок: кадр не во всю ширину планшета */
+  .team{grid-template-columns:repeat(2, minmax(0, 1fr))}
+}
+@media (max-width: 700px){
+  .ruler{grid-template-columns:1fr; gap:0; padding-bottom:0}
+  .ruler::after{left:0; right:auto; top:0; width:1px; height:100%}
+  .tick{padding:0 0 var(--s-24) var(--s-24)}
+  .tick::after{left:0; top:14px; bottom:auto; width:var(--s-16); height:1px}
+  .block{padding-top:var(--s-64)}
+  .team{gap:var(--s-16)}
+  /* телефон: одна карточка в ряд, фото сверху 4:3 (сбоку оно вытягивалось в узкую полосу:
+     высоту карточки задаёт оборот с длинным описанием). Лицо фото — по верхнему краю. */
+  .ph{flex:1 0 auto; aspect-ratio:4/3}
+  .ph img{object-position:50% 20%}
+  .back{padding:var(--s-24)}
+
+  .hero{padding-top:calc(var(--head) + var(--s-32))}
+  .hero h1{font:var(--ts-h1)}
+  .card{padding:var(--s-24)}
+  .author-list{grid-template-columns:minmax(0, 1fr)}
+  .authors:not(.open) .author:nth-child(n+5){display:none} /* на телефоне четыре автора */
+  .a-search{width:100%}
+  .authors-foot .btn{flex:1 1 auto; justify-content:center}
+  .qa summary{font:var(--ts-body-m)}
+  .qa p{padding-right:0}
+  .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
+  .about .actions .btn{flex:1 1 auto; justify-content:center}
+}
+
+@media (max-width: 560px){
+  .team{grid-template-columns:minmax(0, 1fr)}
+  :root{--card-in:var(--s-16)}
+  .mission-in{padding:var(--s-32) var(--card-in)}
+  .br{height:440px}
+  .br-cap{bottom:var(--s-48)}
+  /* на телефоне части въезжают снизу, а не сбоку */
+  .hero-in, .tmachine, .vruler, .mission-text, .compare.asm-a{--from:translateY(24px)}
+  .tmachine, .vruler{grid-column:1 / -1}
+}
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="https://www.historica.org/blog">Blog</a>
+    <a href="https://www.historica.org/news">News</a>
+    <a href="https://www.historica.org/technology">Technology</a>
+    <a href="../maps-new/index.html">Maps</a>
+    <a href="../map-builder-new/index.html">Map Builder</a>
+    <a href="index.html" aria-current="page" class="on">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn donate" href="#" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="https://www.historica.org/blog">Blog</a>
+          <a href="https://www.historica.org/news">News</a>
+          <a href="https://www.historica.org/technology">Technology</a>
+          <a href="../maps-new/index.html">Maps</a>
+          <a href="../map-builder-new/index.html">Map Builder</a>
+          <a href="index.html" aria-current="page" class="on">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="#">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="#">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+<main class="about">
+
+  <!-- 1. Первый экран — НЕ как в Maps (там карта во весь экран) и не как в Map Builder
+       (там заголовок по центру и скриншот). Фон — общий рельеф страницы.
+       Два варианта на выбор: ?hero=a (по умолчанию) — лента эпох, ?hero=b — шкала с цифрами. -->
+  <section class="hero">
+    <div class="hero-in">
+      <div class="kicker">About us</div>
+      <h1>We turn history into a living map</h1>
+      <p>Historica is a non-commercial project that shows how the world changed, from 4000 BC to today, on one interactive map with a timeline.</p>
+      <div class="actions">
+        <a class="btn solid accent" href="https://map.historica.org/">Explore the map</a>
+        <a class="btn" href="#">Make a Donation</a>
+      </div>
+    </div>
+    <!-- вариант A: «Машина времени». Восточное Средиземноморье, 2000 BC → 2000 CE, шаг 800 лет
+         (кадры — из таймлапса в _архив/map_23_timelapse…, подпись года срезана: год — плашкой в углу кадра).
+         Не Европа 1000–1500: она уже в Maps (Андрей, 14 декабря). Время идёт само. -->
+    <figure class="tmachine" aria-label="The Eastern Mediterranean from 2000 BC to 2000 CE">
+      <div class="tm-frames">
+        <img src="media/tl-2000bc.jpg" alt="" class="on">
+        <img src="media/tl-1200bc.jpg" alt="">
+        <img src="media/tl-400bc.jpg" alt="">
+        <img src="media/tl-400ce.jpg" alt="">
+        <img src="media/tl-1200ce.jpg" alt="">
+        <img src="media/tl-2000ce.jpg" alt="">
+        <!-- год — плашкой в углу кадра, как год на гифке в Map Builder (.gf .gy); шкалу убрали (Андрей, 14 декабря) -->
+        <div class="tm-year" aria-hidden="true">2000 BC</div>
+      </div>
+    </figure>
+    <!-- вариант B: цифры — деления вертикальной шкалы справа -->
+    <div class="vruler" aria-label="Historica in numbers">
+      <div><b>36,400</b><span>points of interest</span></div>
+      <div><b>232,900+</b><span>historical records</span></div>
+      <div><b>20,013,000+</b><span>years of historical records</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Цифры — как деления на шкале времени: линия, засечка, число над ней -->
+  <section class="ruler" aria-label="Historica in numbers">
+    <div class="tick"><b>36,400</b><span>points of interest</span></div>
+    <div class="tick"><b>232,900+</b><span>historical records</span></div>
+    <div class="tick"><b>20,013,000+</b><span>years of historical records</span></div>
+  </section>
+
+  <!-- 3. Миссия: один раз про «что это» (было трижды: вступление, What is Historica, FAQ) -->
+  <section class="block mission">
+   <div class="mission-in">
+    <div class="mission-text">
+      <div class="kicker">Our mission</div>
+      <h2>History, accessible and explorable for everyone</h2>
+      <p>We gather historical and geographic data and build AI tools that turn it into maps automatically. That's why new layers appear fast, and the map keeps growing.</p>
+      <p class="sub">Historica combines historical research, geographic data and modern technology. It does by algorithm what historians once did by hand when drawing maps.</p>
+    </div>
+    <!-- Картинка объясняет текст: та же Европа — без данных и после того, как
+         Historica построила по ним карту (кадры из Map Builder). Шторка едет сама, по кругу:
+         тянуть руками — неочевидно (Андрей, 14 декабря). -->
+    <figure class="compare">
+      <img src="../map-builder-new/media/demo-1-built.jpg" alt="The same region as a historical map, 1526">
+      <img class="before" src="../map-builder-new/media/demo-0-base.jpg" alt="Europe without historical data">
+      <span class="tag l">Historica map, 1526</span><span class="tag r">Geography</span>
+      <span class="handle" aria-hidden="true"></span>
+    </figure>
+   </div>
+  </section>
+
+  <!-- Передышка, как в Map Builder: после миссии — карта во всю ширину и одна строка.
+       Карта — готовый стиль Satellite (Map Builder). Строка — черновик. -->
+  <section class="br" aria-labelledby="br-h">
+    <div class="br-img" role="img" aria-label="Central Europe in 1526 in the Satellite map style"></div>
+    <div class="br-t"><h2 id="br-h">6,000 years. One map.</h2></div>
+    <p class="br-cap">Central Europe, 1526 · Satellite</p>
+  </section>
+
+  <!-- 4. Для кого — три направления, в каждом сразу видно, кому оно
+       (было два раздела: Who it's for + Three Directions) -->
+  <section class="block">
+    <div class="kicker">Who it's for</div>
+    <h2>Three directions</h2>
+    <div class="cards three">
+      <article class="card">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.6 3.5 2.5 5.5 2.5s4-.9 5.5-2.5v-5"/><path d="M21.5 9v5"/></svg>
+        <h3>Academic &amp; Educational</h3>
+        <p>Visualize historical data, build timelines and run AI-assisted analysis — in class, in a textbook or in a research project.</p>
+        <div class="aud">Researchers · Teachers · Students · Data analysts</div>
+      </article>
+      <article class="card">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 8.5H4z"/><path d="M3.5 20.5h17M6.5 11v6.5M10.5 11v6.5M13.5 11v6.5M17.5 11v6.5M5 17.5h14"/></svg>
+        <h3>Cultural</h3>
+        <p>Share collections and local stories with the world, and show cultural objects in new contexts.</p>
+        <div class="aud">Museums · Archives · Libraries · Heritage sites</div>
+      </article>
+      <article class="card">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8.5h10a4 4 0 0 1 3.9 4.9l-.8 3.4a2 2 0 0 1-3.5.8L14.5 15h-5l-2.1 2.6a2 2 0 0 1-3.5-.8l-.8-3.4A4 4 0 0 1 7 8.5z"/><path d="M8 11v2.5M6.75 12.25h2.5"/><circle cx="15.5" cy="12" r=".6"/><circle cx="17" cy="13.5" r=".6"/></svg>
+        <h3>Recreational</h3>
+        <p>A factual backbone for strategy games, reconstructions, exhibitions and historical worlds in fiction.</p>
+        <div class="aud">Writers · Game makers · History lovers</div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5. Команда: карточка-перевёртыш. Лицо — фото, имя, роль; оборот — полное описание
+       с сайта и LinkedIn (как в оригинале). Переворот — по нажатию на карточку или кнопку
+       в углу, не по наведению: на телефоне наведения нет. Карточки не растут — сетка стоит. -->
+  <section class="block">
+    <div class="kicker">Our team</div>
+    <h2>The people behind the map</h2>
+    <p class="lead">An international team of historians, researchers, developers and designers.</p>
+    <div class="team">
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64781293e448e3020c85e255_alexander-tsikhilov.webp" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Dr. Alexander Tsikhilov</b><span class="role">Founder and CEO</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Dr. Alexander Tsikhilov">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Dr. Alexander Tsikhilov</b>
+          <p>Serial entrepreneur seasoned in financial services with an emphasis on FX, electronic trading, and blockchain technologies. Holds a DBA from SBS Swiss Business School, leveraging knowledge to inspire entrepreneurship and foster innovation.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/alexander-tsikhilov-4396721/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/647812aa600543f90b5175dd_fedor-ragin.webp" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Fedor Ragin</b><span class="role">Member of the Board, Strategist</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Fedor Ragin">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Fedor Ragin</b>
+          <p>Business strategist with 25 years of experience, serving as an independent director in commercial and non-profit organizations. Specializes in blending system engineering and strategic management approaches, as well as applying heuristics in futures research and scenario planning.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/fedor-ragin/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64ae75a21c914da50c61a0e0_Anastasiia_Serbinova.webp" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Anastasia Serbinova</b><span class="role">Chief Product Officer</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Anastasia Serbinova">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Anastasia Serbinova</b>
+          <p>20 years of experience in creating and managing products for growing businesses. Expertise in designing value propositions, including information products. Proficiency in market research and customer development.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/anastasia-serbinova-5276a473/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64ccb3d7306febf6a9d51c22_Mikhail%20Tsikhilov.png" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Mikhail Tsikhilov</b><span class="role">SEO Specialist</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Mikhail Tsikhilov">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Mikhail Tsikhilov</b>
+          <p>SEO Specialist and Content Coordinator with a Master&#x27;s Degree in Digital Marketing, graduating with honours. Proven ability to drive organic traffic, improve content, and build brands&#x27; online reputation through website optimisation and digital PR.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/mikhail-tsikhilov-392122208/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6807a25e640e7af5d06578d2_photo_2025-04-22%2017.07.21.jpeg" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Nikita Balabanov</b><span class="role">Lead Software Developer</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Nikita Balabanov">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Nikita Balabanov</b>
+          <p>Honours Master&#x27;s degree of Applied Informatics. Full stack software developer with experience in ML and autoML in industrial spheres. Also a historical metalworking enthusiast.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/nikita-balabanov-691b7a22b/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6807a20d0f7b5595122bed10_photo_2025-04-22%2017.03.21.jpeg" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Yegor Stolyarov</b><span class="role">Web Developer</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Yegor Stolyarov">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Yegor Stolyarov</b>
+          <p>Technical specialist with 12 years of experience in web development. Skilled in building scalable, reliable applications across backend and frontend. Passionate about clean architecture, efficient code, and creating digital tools that stand the test of time.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/yegor-stolyarov-5682ba8b/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+      <!-- Anna Malkova — вместо Pavel Rysych. Роль, фото, описание и LinkedIn ждём: карточка не переворачивается. -->
+      <article class="flip tbc">
+        <div class="face front">
+          <span class="ph none"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 20.5c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><i>Photo coming soon</i></span>
+          <div class="who-row"><div class="who-txt"><b>Anna Malkova</b><span class="role">Role coming soon</span></div></div>
+        </div>
+      </article>
+      <article class="flip">
+        <div class="face front">
+          <span class="ph"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64ae751e0046a0f0db085f87_Tatiana_But.webp" alt="" loading="lazy"></span>
+          <div class="who-row"><div class="who-txt"><b>Tatiana But</b><span class="role">PR and Social Media Manager</span></div>
+            <button class="flip-btn bio" type="button" aria-expanded="false" aria-label="Read about Tatiana But">Bio<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="face back" aria-hidden="true">
+          <b>Tatiana But</b>
+          <p>Experienced Social Media Manager and PR specialist with 5+ years, skilled in building brands and communities through engaging content for social media channels and blogs.</p>
+          <div class="back-foot">
+            <a class="li" href="https://www.linkedin.com/in/austranimet/" target="_blank" rel="noopener" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 15a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H6.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5zm-.75-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18a.5.5 0 0 0 .5-.5v-4.6a3 3 0 0 0-2.72-3.14 3 3 0 0 0-2.78 1.34v-.6a.5.5 0 0 0-.5-.5h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H12a.5.5 0 0 0 .5-.5v-3.75a1.5 1.5 0 0 1 3 0v3.75a.5.5 0 0 0 .5.5z"/></svg>LinkedIn</a>
+            <button class="flip-btn" type="button" tabindex="-1" aria-label="Back to photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 6. Авторы блога: шесть последних строками; «Show all 46» раскрывает остальных на месте
+       (вариант A, 14 декабря 2026) — с поиском по имени и четырьмя группами по описаниям
+       с historica.org/about-us. Группы и короткие подписи — черновик, сверить с командой.
+       Каждая строка — страница автора на сайте. -->
+  <section class="block authors" id="authors">
+    <div class="authors-text">
+      <div class="kicker">Blog authors</div>
+      <h2>46 researchers write for our blog</h2>
+      <p class="lead">Historians, digital humanists and AI specialists from universities around the world.</p>
+    </div>
+    <div class="authors-box">
+      <div class="authors-tools" hidden>
+        <label class="a-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><input type="search" placeholder="Search by name" aria-label="Search authors by name" autocomplete="off"></label>
+        <div class="a-groups" role="group" aria-label="Filter by field">
+          <button type="button" class="chip" data-cat="" aria-pressed="true">All <span>46</span></button>
+          <button type="button" class="chip" data-cat="history" aria-pressed="false">History <span>13</span></button>
+          <button type="button" class="chip" data-cat="dh" aria-pressed="false">Digital humanities <span>15</span></button>
+          <button type="button" class="chip" data-cat="ai" aria-pressed="false">AI &amp; data <span>10</span></button>
+          <button type="button" class="chip" data-cat="writing" aria-pressed="false">Writing &amp; education <span>8</span></button>
+        </div>
+      </div>
+      <div class="author-list" id="authorList">
+      <a class="author" data-cat="dh" href="https://www.historica.org/author/emma-richmond"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6ad7cb7d928a0bbf20d80005_photo_2026-10-20%2022.59.52.jpeg" alt="" loading="lazy"><span><b>Emma Richmond</b><i>PhD in English, University of Exeter</i></span></a>
+      <a class="author" data-cat="dh" href="https://www.historica.org/author/disha-pramanik"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a835609b8148339dff77b8b_1724154107836.jpeg" alt="" loading="lazy"><span><b>Disha Pramanik</b><i>Digital Humanities, IIT (ISM) Dhanbad</i></span></a>
+      <a class="author" data-cat="dh" href="https://www.historica.org/author/maiko-sawada"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a5635d0203b547c0ae031cd_1750841304901.jpeg" alt="" loading="lazy"><span><b>Maiko Sawada</b><i>PhD researcher in media studies, Kent</i></span></a>
+      <a class="author" data-cat="dh" href="https://www.historica.org/author/kaushiki-chowdhury"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/698c6eec3c82c1b0af5cd898_1770730788504.jpeg" alt="" loading="lazy"><span><b>Kaushiki Chowdhury</b><i>Digital Humanities, IIT (ISM) Dhanbad</i></span></a>
+      <a class="author" data-cat="history" href="https://www.historica.org/author/arindam-chaturvedi"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/696ff6f91a46ebdc48b959a5_PHOTO-NEW.jpg" alt="" loading="lazy"><span><b>Arindam Chaturvedi</b><i>Ancient history of India, Lucknow</i></span></a>
+      <a class="author" data-cat="ai" href="https://www.historica.org/author/sofia-ragina"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/694a64db661856c3be90857a_photo_2025-12-23%2011.29.01.jpeg" alt="" loading="lazy"><span><b>Sofia Ragina</b><i>AI, SEO and storytelling</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/milena-sovic"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a96b2f22b6d4a2bc601e51b_download.jpeg" alt="" loading="lazy"><span><b>Milena Sovic</b><i>AI strategist and educator</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/ludovica-russo"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6927777fb655632ea61f6974_1763559444878.png" alt="" loading="lazy"><span><b>Ludovica Russo</b><i>Digital cultural heritage</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/warda-khan"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6929b3bdfc3b4e572b590010_1761912012604-removebg-preview.png" alt="" loading="lazy"><span><b>Warda Khan</b><i>Founder, EduNovam Academy</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/eleni-paipeti"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68de8a9c4d1f9307842807d2_2025-10-02%2017.21.27.jpg" alt="" loading="lazy"><span><b>Eleni Paipeti</b><i>Digital Humanities, University of Groningen</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/nikita-balabanov"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68dcef9429676bdeedf38fa5_photo_2025-10-01%2012.07.44.jpeg" alt="" loading="lazy"><span><b>Nikita Balabanov</b><i>Software developer and data scientist</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/jack-imberger"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68822eac6b3de78c974781c7_518178007_736748295949840_6319191495128866748_n.jpg" alt="" loading="lazy"><span><b>Jack Imberger</b><i>Freelance writer, Australia</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/alexandre-schoedler"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6871168178bb3d6935d50ffa_509291999_24053539177573840_7658177766280758822_n.jpg" alt="" loading="lazy"><span><b>Alexandre Schoedler</b><i>Author and researcher, France</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/andre-gomes"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6879f67a91b9aa945c47aeab_photo_2025-07-18%2014.28.33.jpeg" alt="" loading="lazy"><span><b>Andre Gomes</b><i>AI specialist, AI strategy</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/sara-badran"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc41fca5b8aaebd0fd8207_1737581000641.jpeg" alt="" loading="lazy"><span><b>Sara Badran</b><i>Digital Humanities, University of Cambridge</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/ravi-kumar"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e47e00d62a098aab9c8a_ravikumar.jpg" alt="" loading="lazy"><span><b>Ravi Kumar</b><i>Digital Humanities, IIT (ISM) Dhanbad</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/sofia-di-bella"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67a30215680e18801d1c9ae3_1732533865806.jpeg" alt="" loading="lazy"><span><b>Sofia Di Bella</b><i>Digital humanist, linguistics and AI</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/dr-d-shravani"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/678a03d0120b830255403685_Screenshot%202025-01-17%20at%202.16.11%20PM.png" alt="" loading="lazy"><span><b>Dr. D. Shravani</b><i>History of Telangana, Osmania University</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/othon-viannis"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6751b81d08795d9b6c46a304_1733315911079.jpg" alt="" loading="lazy"><span><b>Othon Viannis</b><i>Digital Humanities and museum studies</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/patricia-murrieta-flores"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6741f58e9a5c2c6554e25c9c_1629300520886.jpeg" alt="" loading="lazy"><span><b>Patricia Murrieta-Flores</b><i>Chair in Digital Humanities, Lancaster</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/miray-ozmutlu"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/673ba07461242772ddcdaab2_miray-photo.jpg" alt="" loading="lazy"><span><b>Miray Özmutlu</b><i>History, Minerva University</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/alexandre-gefen"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/672a298cf17174516d9b2059_1715163241779.jpeg" alt="" loading="lazy"><span><b>Alexandre Gefen</b><i>Research Professor, CNRS</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/noam-bar-david"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6719302167f87fb1ba0e1768_1644325838542.jpeg" alt="" loading="lazy"><span><b>Noam Bar David</b><i>Computational humanities, 3D mapping</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/michael-mroz"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66fbf79c74c4a5f8a73b9589_1625103344419.png" alt="" loading="lazy"><span><b>Michael Mroz</b><i>Learning designer, AI content</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/angelina-kuhn"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73a71328a687102544efa_angelina.jpeg" alt="" loading="lazy"><span><b>Angelina Kuhn</b><i>Digital media and culture</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/spencer-johnson-2"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66ce01d0b629bdbf91343ed7_1704322553937.jpeg" alt="" loading="lazy"><span><b>Spencer Johnson</b><i>Public history, IUPUI</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/maria-laura-chiacchio"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66d977a9e86c6c1677d8122f_Maria%20Laura%20Chiacchio-2.png" alt="" loading="lazy"><span><b>Maria Laura Chiacchio</b><i>Art history and museum education</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/antonio-origlia-maria-laura-chiacchio"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66d5aa24c3d6c1807f165a95_pair%20of%20authors.png" alt="" loading="lazy"><span><b>Antonio Origlia &amp; Maria Laura Chiacchio</b><i>Co-authors, University of Naples</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/antonio-origlia"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66ce0301f8f2de35a8397780_1517739154159.jpeg" alt="" loading="lazy"><span><b>Antonio Origlia</b><i>Assistant professor, University of Naples</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/richard-toye"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66befd4e1e9180f84e795c0b_RT%20headshot%202%20(1).jpg" alt="" loading="lazy"><span><b>Richard Toye</b><i>Professor of Modern History, Exeter</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/austin-ford"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66befd8041c185829bf7352d_1719001870219.jpeg" alt="" loading="lazy"><span><b>Austin Ford</b><i>History, Murray State University</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/sarah-guenette"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/665e44e819fe6fa48be8141a_1664471757890.jpeg" alt="" loading="lazy"><span><b>Sarah Guenette</b><i>MA in History, University of Calgary</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/victoria-clark"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/664b49968ef70bce9de667a3_1516451157134.jpeg" alt="" loading="lazy"><span><b>Victoria Clark</b><i>History, University of Texas at Austin</i></span></a>
+      <a class="author more" data-cat="dh" href="https://www.historica.org/author/vasiliki-sampa"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/665ec3738e2ce4149aea4ec6_Screenshot%202024-06-04%20at%2010.33.47%20AM.png" alt="" loading="lazy"><span><b>Vasiliki Sampa</b><i>Digital Humanities, Greek philology</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/roman-chepenko"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6671d757086e7f1556340762_IMG_6280.JPG" alt="" loading="lazy"><span><b>Roman Chepenko</b><i>Machine learning and NLP</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/tatiana-but"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66237662337c5820cf5a2220_photo_2024-04-20%2011.00.49.jpeg" alt="" loading="lazy"><span><b>Tatiana But</b><i>Writer and editor</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/crystal-reiss"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6623a5ad94d863895b3e2a53_661d1d807db59bb67903c758_IMG_9213.jpeg" alt="" loading="lazy"><span><b>Crystal Reiss</b><i>Writer and editor, Bay Area</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/julianna-desilvia"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65fa0cf78891fe093382b9cf_IMG_4459.jpg" alt="" loading="lazy"><span><b>Julianna DeSilvia</b><i>Historical and language researcher</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/chih-chun-chen"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/665e4b03dccdb0e26cfe0a95_Screenshot%202024-06-04%20at%201.59.18%20AM%20(1).png" alt="" loading="lazy"><span><b>Chih-Chun Chen</b><i>Data scientist, school history curricula</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/salvatore-spina"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65e09f631596391576715fff_IMG_7806%20(1)%20(1).png" alt="" loading="lazy"><span><b>Salvatore Spina</b><i>Research Fellow, University of Catania</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/anastasia-serbinova"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65771d4479cf8f0fbd8ea1ef_photo_2023-12-11%2016.31.15.jpeg" alt="" loading="lazy"><span><b>Anastasia Serbinova</b><i>History and AI</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/angus-russell"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6532a9a78258749f56903ffe_russell_angus%20(1).jpg" alt="" loading="lazy"><span><b>Angus Russell</b><i>Research Fellow, King&#x27;s College, Cambridge</i></span></a>
+      <a class="author more" data-cat="ai" href="https://www.historica.org/author/ivan-sysoev"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6516fdc869a86d72d9662f7d_Ivan_Sysoev.webp" alt="" loading="lazy"><span><b>Ivan Sysoev</b><i>Machine learning, explained</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/mark-humphries"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64f1e1368463c13f7e2ca180_Mark_Humphries_author.webp" alt="" loading="lazy"><span><b>Mark Humphries</b><i>Professor of History, Wilfrid Laurier</i></span></a>
+      <a class="author more" data-cat="history" href="https://www.historica.org/author/alexander-tsikhilov"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64aa96bd02bee661d5557345_Alexander_sikhilov%20-%20author%20box.webp" alt="" loading="lazy"><span><b>Dr. Alexander Tsikhilov</b><i>Medieval Europe, Historica founder</i></span></a>
+      <a class="author more" data-cat="writing" href="https://www.historica.org/author/fedor-ragin"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64aa9768193adf43b7b137e4_Fedor_Ragin%20-%20author%20box.webp" alt="" loading="lazy"><span><b>Fedor Ragin</b><i>Strategy and the limits of knowledge</i></span></a>
+      </div>
+      <p class="a-empty" hidden>No authors found. Try another name or field.</p>
+      <div class="authors-foot">
+        <button class="btn a-toggle" type="button" aria-expanded="false" aria-controls="authorList"><span>Show all 46 authors</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <a class="btn" href="https://www.historica.org/become-an-author">Become an author</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. FAQ: 5 вопросов из 9. Убраны те, на что уже ответила страница:
+       обзор Historica, для кого, принципы, польза местным сообществам (повтор «культуры»). -->
+  <section class="block faq">
+    <div class="kicker">FAQ</div>
+    <h2>Questions</h2>
+    <div class="qa">
+      <details><summary>How does Historica use artificial intelligence?</summary>
+        <p>AI processes large amounts of data from different fields of science. It lets us keep adding new facts to the historical model and helps resolve contradictions between sources.</p></details>
+      <details><summary>Can anyone take part in the project?</summary>
+        <p>Yes. Scholars, researchers, AI specialists, bloggers and all history enthusiasts are welcome to contribute.</p></details>
+      <details><summary>How can I collaborate with Historica?</summary>
+        <p>Write to us through the <a href="https://www.historica.org/contacts">contact form</a> and tell us how you'd like to be involved. The team will guide you through the next steps.</p></details>
+      <details><summary>How does Historica support education?</summary>
+        <p>It's a tool for research and teaching: school curricula, scientific projects, educational software and events.</p></details>
+      <details><summary>What role does Historica play in culture?</summary>
+        <p>It's a global platform for local communities to show their cultural objects and events in detail, from new perspectives and in fresh contexts.</p></details>
+    </div>
+  </section>
+
+  <!-- 8. Финал: зачем помогать. Текст — черновик, согласовать с командой. -->
+  <!-- 8. Финал на карте: готовый стиль Custom (Map Builder), затемнён как передышка -->
+  <section class="outro">
+    <img class="outro-map" src="../map-builder-new/media/style-custom.jpg" alt="" loading="lazy">
+    <h2>Help us map all of history</h2>
+    <p>Historica is non-commercial. Your support helps us add new data and layers to the map.</p>
+    <div class="actions">
+      <a class="btn solid accent" href="#">Make a Donation</a>
+      <a class="btn" href="https://map.historica.org/">Explore the map</a>
+    </div>
+  </section>
+
+</main>
+
+<!-- Только для прототипа: выбрать вариант первого экрана. В Figma и на сайт не идёт. -->
+<div class="proto-switch" role="group" aria-label="First screen variant">
+  <span>First screen</span>
+  <button type="button" data-v="a">A · Time machine</button>
+  <button type="button" data-v="b">B · Numbers</button>
+</div>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="https://www.historica.org/blog">Blog</a>
+      <a href="https://www.historica.org/news">News</a>
+      <a href="https://www.historica.org/technology">Technology</a>
+      <a href="index.html">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="#">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2026 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+/* Меню шапки. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\b(signed-in|guest-login)\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+<script>
+/* About us: вариант первого экрана — переключатель внизу экрана (только в прототипе) и ?hero=b */
+(function(){ var m=document.querySelector("main.about"), sw=document.querySelector(".proto-switch");
+  function set(v){ m.classList.toggle("hero-b", v==="b");
+    sw.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===v); });
+    history.replaceState(null, "", v==="b" ? "?hero=b" : location.pathname); }
+  sw.addEventListener("click", function(e){ var b=e.target.closest("button"); if(b){ set(b.dataset.v); scrollTo({top:0, behavior:"smooth"}); } });
+  set(/[?&]hero=b\b/.test(location.search) ? "b" : "a"); })();
+/* «Машина времени»: год меняется сам; нажали на год — перешли и пауза 8 с */
+(function(){ var tm=document.querySelector(".tmachine"); if(!tm) return;
+  var imgs=tm.querySelectorAll(".tm-frames img"), year=tm.querySelector(".tm-year"),
+      years=["2000 BC","1200 BC","400 BC","400 CE","1200 CE","2000 CE"];
+  var i=0, n=imgs.length, reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function go(k){ i=k; imgs.forEach(function(m,j){ m.classList.toggle("on", j===k); }); year.textContent=years[k]; }
+  go(0); if(!reduce) setInterval(function(){ go((i+1)%n); }, 2400); })();
+/* команда: переворот по нажатию на карточку или кнопку; ссылка LinkedIn работает сама */
+document.querySelectorAll(".flip:not(.tbc)").forEach(function(c){
+  var fb=c.querySelector(".front .flip-btn"), back=c.querySelector(".back");
+  function set(on){ c.classList.toggle("on", on); fb.setAttribute("aria-expanded", on);
+    back.setAttribute("aria-hidden", !on); fb.tabIndex = on ? -1 : 0;
+    back.querySelectorAll("a, button").forEach(function(x){ x.tabIndex = on ? 0 : -1; });
+    (on ? back.querySelector(".flip-btn") : fb).focus({preventScroll:true}); }
+  c.addEventListener("click", function(e){ if(e.target.closest("a")) return; set(!c.classList.contains("on")); });
+});
+/* авторы: «Show all 46» раскрывает список на месте; поиск по имени и группы — в раскрытом */
+(function(){ var sec=document.getElementById("authors"); if(!sec) return;
+  var tg=sec.querySelector(".a-toggle"), tools=sec.querySelector(".authors-tools"), q=tools.querySelector("input"),
+      chips=tools.querySelectorAll(".chip"), rows=sec.querySelectorAll(".author"), empty=sec.querySelector(".a-empty"), cat="";
+  function filter(){ var t=q.value.trim().toLowerCase(), n=0;
+    rows.forEach(function(r){ var ok=(!cat || r.dataset.cat===cat) && (!t || r.querySelector("b").textContent.toLowerCase().indexOf(t)>-1);
+      r.hidden=!ok; if(ok) n++; });
+    empty.hidden=n>0; }
+  function open(on){ sec.classList.toggle("open", on); tools.hidden=!on; tg.setAttribute("aria-expanded", on);
+    tg.querySelector("span").textContent = on ? "Show fewer" : "Show all 46 authors";
+    if(on){ filter(); } else { q.value=""; cat=""; chips.forEach(function(c){ c.setAttribute("aria-pressed", c.dataset.cat===""); });
+      rows.forEach(function(r){ r.hidden=false; }); empty.hidden=true;
+      if(sec.getBoundingClientRect().top<0) sec.scrollIntoView({block:"start"}); } }
+  tg.addEventListener("click", function(){ open(!sec.classList.contains("open")); });
+  chips.forEach(function(c){ c.addEventListener("click", function(){ cat=c.dataset.cat;
+    chips.forEach(function(x){ x.setAttribute("aria-pressed", x===c); }); filter(); }); });
+  q.addEventListener("input", filter); })();
+/* сборка экранов при прокрутке — как в Map Builder: проверка по прокрутке, не IntersectionObserver
+   (он молчит в фоновой вкладке и встроенных просмотрщиках) */
+(function(){
+  var parts={".hero":".hero-in, .tmachine, .vruler", ".ruler":".tick", ".mission":".mission-in, .mission-text, .compare",
+    ".br":".br-t", ".block:not(.mission):not(.authors)":"> .kicker, > h2, > .lead, .card, .flip, .qa",
+    ".authors":".authors-text, .author:nth-child(-n+6)", ".outro":""};
+  var secs=[], reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  Object.keys(parts).forEach(function(k){
+    document.querySelectorAll("main.about > section"+k).forEach(function(sec){
+      sec.classList.add("asm");
+      if(parts[k]) parts[k].split(",").forEach(function(q){ q=q.trim();
+        (q.charAt(0)===">" ? sec.querySelectorAll(":scope "+q) : sec.querySelectorAll(q)).forEach(function(el){ el.classList.add("asm-a"); }); });
+      else sec.classList.add("asm-a");
+      secs.push(sec); });
+  });
+  /* цифры досчитывают до своего значения, один раз */
+  function count(sec){ if(reduce) return; sec.querySelectorAll(".tick b").forEach(function(b){
+      var txt=b.textContent, m=txt.match(/^([\d,]+)(.*)$/); if(!m) return;
+      var to=+m[1].replace(/,/g,""), suf=m[2], t0=performance.now(), dur=1600;
+      b.style.minWidth=b.offsetWidth+"px";
+      (function f(now){ var k=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3);
+        b.textContent=Math.round(to*e).toLocaleString("en-US")+suf; if(k<1) requestAnimationFrame(f); else b.textContent=txt; })(t0); }); }
+  var left=secs.slice();
+  function check(){ var line=innerHeight*0.65;
+    left=left.filter(function(sec){ if(sec.getBoundingClientRect().top<line){
+        sec.classList.add("on"); if(sec.classList.contains("ruler")) count(sec); return false; } return true; });
+    if(!left.length){ removeEventListener("scroll", check); removeEventListener("resize", check); } }
+  addEventListener("scroll", check, {passive:true}); addEventListener("resize", check); check();
+})();
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@
 (function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
   if(m) document.documentElement.className += " signed-in user-" + m[1];
   /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
-  else document.documentElement.className += " guest-login"; /* копия для команды: кнопка Log in всегда */ })();</script>
+  else document.documentElement.className += " guest-login"; })();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@300;400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -341,8 +341,8 @@ a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus
 .menu-panel hr + nav{margin-top:var(--s-8)}
 .menu-panel .btn.menu-explore{margin-top:0}
 .menu-explore{display:none}
-/* Donation у вошедшего — в меню профиля, а не в шапке и не в бургере */
-.signed-in .head-cta > .btn:not(.solid),
+/* Donation у вошедшего — ещё и в меню профиля; в шапке — кнопка .donate (блок ниже) */
+.signed-in .head-cta > .btn:not(.solid):not(.donate),
 .signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
 @media (min-width: 1120px){ .signed-in .menu{display:none} }
 @media (max-width: 1119px){
@@ -370,7 +370,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus
 .head-cta > .btn.login, .foot-nav .foot-donate{display:none}
 .guest-login .head-cta > .btn.login{display:inline-flex}
 .guest-login .foot-nav .foot-donate{display:inline}
-.guest-login .head-cta > .btn:not(.solid):not(.login){display:none}
+.guest-login .head-cta > .btn:not(.solid):not(.login):not(.donate){display:none}
 @media (min-width: 1120px){ .guest-login .menu{display:none} }
 @media (max-width: 1119px){
   .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
@@ -385,6 +385,25 @@ a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus
 @media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
 /* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
 @media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ---------- донат в шапке: всегда на виду (14 декабря 2026) ----------
+   Был в шапке только у гостя и уже 1280 уходил в бургер; с Log in и у вошедшего —
+   только в подвале и в меню профиля. Андрей: донат должен быть сразу. Теперь кнопка
+   .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
+   уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
+   стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 var(--s-16)}
+.btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+@media (max-width: 1439px){
+  .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+  .head-cta > .btn.donate span{display:none}
+}
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 var(--s-16); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+/* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
+   справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
+@media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
+@media (min-width: 768px) and (max-width: 1119px){ .signed-in .head-cta > .btn.donate{display:none} }
+@media (max-width: 560px){ .signed-in .head-cta > .btn.donate, .guest-login .head-cta > .btn.donate{display:none} }
 /* ================= конец блока «пользователь вошёл» ================= */
 
 /* ================= ВХОД: общий блок (8 декабря 2026) =================
@@ -451,7 +470,7 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
 :root{--screen:100vh}
 @supports (height:100dvh){ :root{--screen:100dvh} }
 .site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
-@media (max-width: 1279px){ .head-cta > .btn:not(.solid){display:none} .menu{display:block} }
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid):not(.donate):not(.login){display:none} .menu{display:block} }
 @media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
 
 /* ---------- экраны страницы ----------
@@ -1136,10 +1155,10 @@ html.show-grid .grid12{display:block}
     <a href="https://www.historica.org/technology">Technology</a>
     <a href="../maps-new/index.html">Maps</a>
     <a href="#" class="on">Map Builder</a>
-    <a href="https://www.historica.org/about-us">About us</a>
+    <a href="../about-new/index.html">About us</a>
   </nav>
   <div class="head-cta">
-    <a class="btn" href="#">Make a Donation</a>
+    <a class="btn donate" href="#" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
     <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
     <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
     <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
@@ -1157,7 +1176,7 @@ html.show-grid .grid12{display:block}
           <a href="https://www.historica.org/technology">Technology</a>
           <a href="../maps-new/index.html">Maps</a>
           <a href="#" aria-current="page">Map Builder</a>
-          <a href="https://www.historica.org/about-us">About us</a>
+          <a href="../about-new/index.html">About us</a>
         </nav>
         <hr>
         <a class="btn" href="#">Make a Donation</a>
@@ -1542,7 +1561,7 @@ html.show-grid .grid12{display:block}
       <a href="https://www.historica.org/blog">Blog</a>
       <a href="https://www.historica.org/news">News</a>
       <a href="https://www.historica.org/technology">Technology</a>
-      <a href="https://www.historica.org/about-us">About us</a>
+      <a href="../about-new/index.html">About us</a>
       <a href="https://www.historica.org/contacts">Contact us</a>
       <a class="foot-donate" href="#">Make a Donation</a>
     </nav>
