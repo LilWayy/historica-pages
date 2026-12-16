@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historica — UI/UX case study</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* Продуктовый кейс для Behance.
+   Холст 1440 (ширина Behance); скрипт внизу масштабирует его под окно,
+   поэтому страница открывается в 100%. Для Behance рендерим в 2x.
+   Сетка одна на весь кейс: 12 колонок, контейнер 1200, gutter 24, поля 120. */
+:root{
+  --navy:#122C51;
+  --navy-2:#0D2142;
+  --light:#F4F3EF;
+  --card:#FFFFFF;
+  --ink:#14233B;
+  --muted:#6F7A8C;
+  --soft:#A9B1BE;
+  --line:#DEDCD5;
+  --w-dim:rgba(255,255,255,.62);
+  --w-soft:rgba(255,255,255,.38);
+  --w-line:rgba(255,255,255,.14);
+  --sand:#E2B867;
+  --sans:'Roboto', -apple-system, sans-serif;
+  --serif:'EB Garamond', Georgia, serif;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{background:var(--navy-2); overflow-x:hidden}
+body{font-family:var(--sans); color:var(--ink); -webkit-font-smoothing:antialiased}
+#page{width:1440px; transform-origin:0 0}
+
+.sec{position:relative; overflow:hidden}
+.sec.dark{background:var(--navy); color:#fff}
+.sec.light{background:var(--light)}
+.g{width:1200px; margin:0 auto; display:grid; grid-template-columns:repeat(12, 1fr); column-gap:24px}
+
+/* заголовок раздела: иконка + серый надзаголовок, ниже фраза в два тона */
+.kicker{grid-column:1 / -1; display:flex; align-items:center; gap:16px; margin-bottom:24px}
+.kicker .ico{width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:#E8E6DF}
+.dark .kicker .ico{background:rgba(255,255,255,.08)}
+.kicker svg{width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.6}
+.kicker span:last-child{font:400 24px/1 var(--sans); color:var(--muted)}
+.dark .kicker span:last-child{color:var(--w-dim)}
+.title{font:500 56px/1.08 var(--sans); letter-spacing:-.02em}
+.title em{font-style:normal; color:var(--soft)}
+.dark .title em{color:var(--w-soft)}
+.lead{font:300 21px/1.55 var(--sans)}
+.dark .lead{color:var(--w-dim)}
+
+/* ===================== 01 ОБЛОЖКА ===================== */
+.cover{height:900px}
+.cover .bg{position:absolute; inset:0; background:url(figma/map-clean.jpg) center/cover; opacity:.16; filter:grayscale(.3)}
+.cover .fade{position:absolute; inset:0; background:radial-gradient(120% 90% at 80% 60%, rgba(18,44,81,0) 0%, var(--navy) 70%)}
+.cover .g{position:relative; z-index:2; padding-top:64px}
+.cover .meta{grid-column:1 / -1; display:grid; grid-template-columns:repeat(12,1fr); column-gap:24px; padding-bottom:28px; border-bottom:1px solid var(--w-line)}
+.cover .meta div{grid-column:span 3}
+.cover .meta dt{font:400 13px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--w-soft); margin-bottom:10px}
+.cover .meta dd{font:400 17px/1.45 var(--sans)}
+.cover h1{grid-column:1 / span 5; margin-top:150px; font:400 132px/.9 var(--serif); letter-spacing:-.02em}
+.cover .sub{grid-column:1 / span 4; max-width:380px; margin-top:28px; font:300 21px/1.55 var(--sans); color:var(--w-dim)}
+
+/* устройства: официальные рамки Apple, видео лежит под прозрачным экраном */
+.mbp,.iph{position:relative}
+.mbp > img,.iph > img{position:relative; display:block; width:100%; z-index:2; pointer-events:none}
+.mbp > video,.iph > video{position:absolute; z-index:1; object-fit:cover; object-position:50% 0; background:#0B1A30}
+.mbp > video{left:9.437%; top:10.669%; width:81.127%; height:78.662%}
+.iph > video{left:5.333%; top:2.5%; width:89.333%; height:95%; border-radius:12%/5.6%}
+.mbp{filter:drop-shadow(0 40px 60px rgba(0,0,0,.45))}
+.iph{filter:drop-shadow(0 30px 50px rgba(0,0,0,.5))}
+.cover .mbp{position:absolute; left:560px; top:250px; width:840px; z-index:1}
+.cover .iph{position:absolute; left:508px; top:470px; width:176px; z-index:2}
+
+/* ===================== 02 OVERVIEW (светлый) ===================== */
+.overview{padding:140px 0 150px}
+.overview .title{grid-column:1 / -1}
+.overview .col{grid-column:span 4; margin-top:88px; border-top:1px solid var(--ink); padding-top:24px}
+.overview .col h3{font:500 26px/1.2 var(--sans); margin-bottom:14px}
+.overview .col p{font:400 18px/1.6 var(--sans); color:var(--muted)}
+.overview .col b{font-weight:500; color:var(--ink)}
+.overview .rules-h{grid-column:1 / span 4; grid-row:span 2; margin-top:104px}
+.overview .rules-h h4{display:flex; align-items:center; gap:12px; font:500 18px/1 var(--sans); margin-bottom:16px}
+.overview .rules-h h4::before{content:""; width:32px; height:1px; background:var(--ink)}
+.overview .rules-h p{font:400 17px/1.6 var(--sans); color:var(--muted); max-width:320px}
+.overview .rule{margin-top:24px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 26px; font:400 19px/1.45 var(--sans)}
+.overview .rule small{display:block; font:500 13px/1 var(--sans); letter-spacing:.08em; color:#B48A3A; margin-bottom:12px}
+.overview .rule.r1{grid-column:5 / span 4; margin-top:104px}
+.overview .rule.r2{grid-column:9 / span 4; margin-top:104px}
+.overview .rule.r3{grid-column:5 / span 4}
+.overview .rule.r4{grid-column:9 / span 4}
+
+/* ===================== 03 KEY DECISION ===================== */
+.key{padding:140px 0 150px}
+.key .title,.layers .title,.site .title{grid-column:1 / span 7}
+.key .lead,.layers .lead,.site .lead{grid-column:9 / span 4; align-self:end}
+.row{grid-column:1 / -1; display:grid; grid-template-columns:repeat(12,1fr); column-gap:24px; align-items:center; margin-top:120px}
+.row .txt{grid-column:span 4}
+.row .dev{grid-column:span 8}
+.row.flip .txt{order:2}
+.row .num{font:500 14px/1 var(--sans); letter-spacing:.08em; color:var(--sand); margin-bottom:18px}
+.light .row .num{color:#B48A3A}
+.row h3{font:500 34px/1.15 var(--sans); letter-spacing:-.01em; margin-bottom:16px}
+.row p{font:400 18px/1.6 var(--sans); color:var(--w-dim)}
+.light .row p{color:var(--muted)}
+.row ul{list-style:none; margin-top:24px; border-top:1px solid var(--w-line)}
+.light .row ul{border-color:var(--line)}
+.row li{font:400 16px/1.45 var(--sans); padding:14px 0; border-bottom:1px solid var(--w-line); color:var(--w-dim)}
+.light .row li{border-color:var(--line); color:var(--muted)}
+.row li b{font-weight:500; color:#fff}
+.row .fn{color:var(--muted)}
+.dark .row .fn{color:var(--w-soft)}
+.light .row li b{color:var(--ink)}
+
+/* ===================== 04 LAYERS (светлый) ===================== */
+.layers{padding:140px 0 150px}
+
+/* ===================== 05 WEBSITE (тёмный) ===================== */
+.site{padding:140px 0 160px}
+.layers.dark{background:radial-gradient(80% 60% at 30% 60%, #1A3A66 0%, var(--navy) 65%)}
+.site .pair{grid-column:1 / -1; position:relative; margin-top:96px; height:740px}
+.site .pair .mbp{position:absolute; left:0; top:0; width:1040px}
+.site .pair{margin-top:64px}
+.site .pair .iph{position:absolute; left:960px; top:150px; width:250px}
+
+
+
+
+/* ===================== СХЕМЫ: общие куски ===================== */
+.tag{display:inline-block; align-self:flex-start; font:500 12px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; padding:7px 10px; border-radius:6px}
+.tag.bad{background:rgba(255,255,255,.08); color:var(--w-soft)}
+.light .tag.bad{background:#E8E6DF; color:var(--muted)}
+.tag.good{background:rgba(226,184,103,.16); color:var(--sand)}
+.light .tag.good{background:#F1E6CE; color:#8A6420}
+.arrow{display:grid; place-items:center; color:var(--w-soft)}
+.light .arrow{color:var(--soft)}
+.arrow svg{width:40px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6}
+
+/* Overview: Challenge → Goal → Solution одной цепочкой */
+.chain{grid-column:1 / -1; display:grid; grid-template-columns:1fr 56px 1fr 56px 1fr; margin-top:80px; align-items:stretch}
+.chain .node{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:30px 30px 32px}
+.chain .node.hi{background:var(--navy); border-color:var(--navy); color:#fff}
+.chain .node small{display:block; font:500 13px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:18px}
+.chain .node.hi small{color:var(--sand)}
+.chain .node b{display:block; font:500 24px/1.25 var(--sans); margin-bottom:12px}
+.chain .node p{font:400 16px/1.55 var(--sans); color:var(--muted)}
+.chain .node.hi p{color:var(--w-dim)}
+.rules{grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin-top:24px}
+.rules-cap{grid-column:1 / -1; margin-top:72px; display:flex; align-items:center; gap:14px; font:500 18px/1 var(--sans)}
+.rules-cap::before{content:""; width:32px; height:1px; background:var(--ink)}
+.rules-cap span{font-weight:400; color:var(--muted)}
+.rule2{display:flex; gap:16px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px; font:400 17px/1.35 var(--sans)}
+.rule2 i{flex:none; width:44px; height:44px; border-radius:12px; background:#F1E6CE; display:grid; place-items:center; color:#8A6420}
+.rule2 svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+
+/* Before → After */
+.problem{padding:140px 0 150px; background:var(--navy-2)}
+.problem .title{grid-column:1 / span 7}
+.problem .lead{grid-column:9 / span 4; align-self:end}
+.ba{grid-column:1 / -1; display:grid; grid-template-columns:repeat(12,1fr); column-gap:24px; align-items:center; padding:44px 0; border-top:1px solid var(--w-line)}
+.lead + .ba{margin-top:80px}
+.ba .what{grid-column:1 / span 3}
+.ba .what h3{font:500 24px/1.25 var(--sans); margin-bottom:8px}
+.ba .what p{font:400 15px/1.5 var(--sans); color:var(--w-soft)}
+.ba .side{grid-column:span 4; height:220px; overflow:hidden; min-width:0; border-radius:18px; padding:22px; position:relative; display:flex; flex-direction:column}
+.ba .side.old{grid-column:4 / span 4; background:rgba(255,255,255,.035); border:1px dashed rgba(255,255,255,.18)}
+.ba .side.new{grid-column:9 / span 4; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16)}
+.ba .arrow{grid-column:8; grid-row:1}
+.ba .side .stage{flex:1; display:grid; place-items:center; min-width:0; width:100%}
+.ba .side .note{font:400 14px/1.4 var(--sans); color:var(--w-dim)}
+.ba .side.old .note{color:var(--w-soft)}
+/* старая лента: годы и месяцы вперемешку */
+.strip{width:100%; overflow:hidden; white-space:nowrap; font:400 11px/1 var(--sans); color:rgba(255,255,255,.42); border-top:1px solid rgba(255,255,255,.2); border-bottom:1px solid rgba(255,255,255,.2); padding:10px 0}
+.strip + .strip{margin-top:6px}
+.strip b{color:rgba(255,255,255,.75); font-weight:500; margin:0 4px}
+/* старый поповер: три колонки чисел сразу */
+.cols3{display:grid; grid-template-columns:repeat(3,52px); gap:6px; font:400 11px/1.55 var(--sans); color:rgba(255,255,255,.45); text-align:center}
+.cols3 div{background:rgba(255,255,255,.05); border-radius:6px; padding:4px 0}
+.cols3 em{font-style:normal; color:rgba(255,255,255,.7); background:rgba(255,255,255,.1); display:block; border-radius:3px}
+/* новое колесо: одна колонка, центр выделен */
+.wheel1{display:flex; align-items:center; gap:4px; background:rgba(18,44,81,.9); border-radius:12px; padding:0 6px}
+.wheel1 .colw{width:86px; text-align:center; font:400 15px/1.5 var(--sans); background:rgba(18,44,81,.9); border-radius:12px; padding:6px 0}
+.wheel1 .colw span{display:block; color:rgba(255,255,255,.3)}
+.wheel1 .colw span.n{color:rgba(255,255,255,.6)}
+.wheel1 .colw span.c{color:#fff; font-weight:500; border-top:1px solid rgba(255,255,255,.4); border-bottom:1px solid rgba(255,255,255,.4); margin:0 10px}
+.wheel1 .crumbs{font:400 13px/1.8 var(--sans); color:var(--w-soft)}
+.wheel1 .crumbs b{color:#fff; font-weight:500}
+/* площадь панели */
+.scr{width:200px; height:116px; border-radius:8px; background:linear-gradient(135deg,#5E7FA8,#9DB27E 45%,#C98E9A); position:relative; overflow:hidden; opacity:.85}
+.scr i{position:absolute; left:0; right:0; bottom:0; background:rgba(18,44,81,.92); border-top:1px solid rgba(255,255,255,.35)}
+.scr i.cap{left:auto; right:auto; left:50%; bottom:7px; width:96px; height:9px; margin-left:-48px; border:1px solid rgba(255,255,255,.4); border-radius:6px}
+/* ввод даты руками */
+.field{width:230px; height:46px; border-radius:8px; background:#fff; color:#333; font:400 16px/46px var(--sans); padding:0 14px; position:relative}
+.field::after{content:""; position:absolute; left:121px; top:12px; width:1.5px; height:22px; background:#333}
+.badge{display:flex; align-items:center; gap:10px}
+.badge .pill{height:46px; padding:0 26px; border-radius:10px; background:rgba(18,44,81,.95); border:1px solid rgba(255,255,255,.25); font:500 18px/46px var(--sans); color:#fff}
+.badge span{font:400 13px/1.4 var(--sans); color:var(--w-soft)}
+
+/* Key decision: диапазон прыжка */
+.range{grid-column:1 / -1; margin-top:80px; background:var(--card); border:1px solid var(--line); border-radius:24px; padding:40px 44px 34px}
+.range h4{font:500 13px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:30px}
+.range .bars{display:grid; grid-template-columns:repeat(10,1fr); row-gap:14px; position:relative}
+.range .bar{height:58px; border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 22px; font:500 18px/1 var(--sans)}
+.range .bar span{font:400 14px/1 var(--sans); opacity:.75}
+.range .bar.tl{grid-column:1 / 8; grid-row:1; background:var(--navy); color:#fff}
+.range .bar.wh{grid-column:7 / 11; grid-row:2; background:var(--sand); color:var(--ink)}
+.range .axis{grid-column:1 / -1; grid-row:3; display:grid; grid-template-columns:repeat(5,1fr); margin-top:12px; border-top:1px solid var(--ink); position:relative}
+.range .axis div{position:relative; font:400 14px/1 var(--sans); color:var(--muted); padding-top:16px}
+.range .axis div::before{content:""; position:absolute; left:0; top:-6px; width:1px; height:11px; background:var(--ink)}
+
+.range .axis div:last-child::after{content:""; position:absolute; right:0; top:-6px; width:1px; height:11px; background:var(--ink)}
+.range .axis div span{position:absolute; right:0; top:16px}
+.range .foot{margin-top:24px; font:400 14px/1.5 var(--sans); color:var(--muted)}
+/* жесты и шаги вместо списков */
+.gest{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:28px}
+.gest div{border-radius:14px; padding:16px 14px 14px; background:#fff; border:1px solid var(--line); font:500 14px/1.3 var(--sans)}
+.dark .gest div{background:rgba(255,255,255,.06); border-color:var(--w-line)}
+.gest i{display:block; margin-bottom:12px; color:#8A6420}
+.dark .gest i{color:var(--sand)}
+.gest svg{width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.gest small{display:block; font:400 12px/1.4 var(--sans); color:var(--muted); margin-top:4px}
+.dark .gest small{color:var(--w-soft)}
+.steps{display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:28px}
+.steps b{font:500 14px/1 var(--sans); padding:11px 14px; border-radius:10px; background:#fff; border:1px solid var(--line)}
+.dark .steps b{background:rgba(255,255,255,.06); border-color:var(--w-line)}
+.steps b.hi{background:var(--navy); color:#fff; border-color:var(--navy)}
+.steps i{color:var(--soft); font-style:normal}
+.steps + p.fn, .gest + p.fn{margin-top:14px; font:400 13px/1.5 var(--sans)}
+
+.vsteps{list-style:none; counter-reset:v; margin-top:28px; position:relative}
+.vsteps::before{content:""; position:absolute; left:15px; top:16px; bottom:16px; width:1px; background:var(--line)}
+.vsteps li{counter-increment:v; display:flex; align-items:center; gap:16px; padding:7px 0; position:relative}
+.vsteps li::before{content:counter(v); width:32px; height:32px; flex:none; border-radius:50%; background:#fff; border:1px solid var(--line); display:grid; place-items:center; font:500 13px/1 var(--sans); color:#8A6420}
+.vsteps li.hi::before{background:var(--navy); border-color:var(--navy); color:var(--sand)}
+.vsteps b{font:500 16px/1.3 var(--sans)}
+/* Layers: стопка слоёв плоско */
+.stack{margin-top:26px; display:grid; gap:10px}
+.stack .lv{border-radius:14px; padding:16px 18px; display:grid; grid-template-columns:1fr auto; row-gap:10px; align-items:center}
+.stack .lv h5{font:500 16px/1 var(--sans)}
+.stack .lv em{font:400 12px/1 var(--sans); font-style:normal; letter-spacing:.06em; text-transform:uppercase}
+.stack .lv .chips{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px}
+.stack .lv .chips span{font:400 13px/1 var(--sans); padding:7px 10px; border-radius:20px}
+.stack .ov{background:var(--sand); color:var(--ink)}
+.stack .ov .chips span{background:rgba(20,35,59,.1)}
+.stack .ov .chips span.on{background:var(--ink); color:#fff}
+.stack .dl{background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18)}
+.stack .dl em{color:var(--w-soft)}
+.stack .dl .chips span{background:rgba(255,255,255,.1); color:#fff}
+.stack .dl .chips span::before{content:""; display:inline-block; width:18px; height:10px; border-radius:6px; background:#fff; margin-right:7px; vertical-align:-1px}
+.stack .bs{background:rgba(255,255,255,.03); border:1px dashed rgba(255,255,255,.22)}
+.stack .bs em{color:var(--w-soft)}
+
+/* Website: путь от страницы к карте */
+.path{grid-column:1 / -1; display:grid; grid-template-columns:1fr 40px 1fr 40px 1fr 40px 1fr; margin-top:72px; align-items:stretch}
+.path .st{border-radius:16px; padding:20px 22px; background:#fff; border:1px solid var(--line)}
+.path .st small{display:block; font:500 12px/1 var(--sans); letter-spacing:.1em; color:#8A6420; margin-bottom:12px}
+.path .st b{display:block; font:500 18px/1.25 var(--sans); margin-bottom:6px}
+.path .st p{font:400 14px/1.45 var(--sans); color:var(--muted)}
+.path .st.end{background:var(--navy); border-color:var(--navy); color:#fff}
+.path .st.end small{color:var(--sand)}
+.path .st.end p{color:var(--w-dim)}
+
+/* Process */
+.process{padding:140px 0 150px; background:var(--navy)}
+.process .title{grid-column:1 / span 8}
+.tline{grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); column-gap:24px; margin-top:90px; position:relative}
+.tline::before{content:""; position:absolute; left:0; right:0; top:7px; height:1px; background:var(--w-line)}
+.tline .ph{position:relative; padding-top:40px}
+.tline .ph::before{content:""; position:absolute; left:0; top:0; width:15px; height:15px; border-radius:50%; background:var(--navy); border:1.5px solid var(--sand)}
+.tline .ph.now::before{background:var(--sand)}
+.tline .ph small{display:block; font:500 13px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--sand); margin-bottom:14px}
+.tline .ph h4{font:500 24px/1.2 var(--sans); margin-bottom:18px}
+.tline .ph ul{list-style:none}
+.tline .ph li{font:400 15px/1.45 var(--sans); color:var(--w-dim); padding:10px 0; border-top:1px solid var(--w-line)}
+
+/* Design system */
+.ds{padding:140px 0 150px}
+.ds .title{grid-column:1 / span 7}
+.ds .lead{grid-column:9 / span 4; align-self:end}
+.ds .card{background:var(--card); border:1px solid var(--line); border-radius:24px; padding:32px; margin-top:24px}
+.ds .card h4{font:500 13px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:24px}
+.ds .colors{grid-column:1 / span 7; margin-top:80px}
+.ds .type{grid-column:8 / span 5; margin-top:80px}
+.sw{display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
+.sw div{font:400 13px/1.45 var(--sans); color:var(--muted)}
+.sw div i{display:block; height:96px; border-radius:14px; margin-bottom:12px; border:1px solid rgba(0,0,0,.06)}
+.sw div b{display:block; font:500 15px/1.3 var(--sans); color:var(--ink)}
+.tp{display:grid; gap:18px}
+.tp div{display:grid; grid-template-columns:110px 1fr; align-items:baseline; gap:12px; padding-bottom:18px; border-bottom:1px solid var(--line)}
+.tp div:last-child{border:0; padding-bottom:0}
+.tp .sample-s{font:400 46px/1 var(--serif)}
+.tp .sample-r{font:400 40px/1 var(--sans); font-variant-numeric:tabular-nums}
+.tp p{font:400 14px/1.45 var(--sans); color:var(--muted)}
+.tp p b{display:block; font:500 15px/1.3 var(--sans); color:var(--ink)}
+.ds .comps{grid-column:1 / -1; background:var(--navy); border-color:var(--navy); color:#fff; display:grid; grid-template-columns:repeat(12,1fr); column-gap:24px; row-gap:28px; padding:40px 40px 44px; background-image:url(figma/map-clean.jpg); background-size:cover; background-position:center; position:relative; overflow:hidden}
+.ds .comps::before{content:""; position:absolute; inset:0; background:rgba(13,33,66,.78)}
+.ds .comps > *{position:relative}
+.ds .comps h4{grid-column:1 / -1; color:var(--w-dim); margin:0}
+.ds .comps .tl{grid-column:1 / -1; width:100%; border-radius:14px}
+.ds .comps .wh{grid-column:1 / span 4; width:100%; border-radius:12px}
+.ds .comps .side{grid-column:5 / span 8; display:grid; align-content:start; gap:22px}
+.ds .comps .bd{height:46px; width:auto; border-radius:10px}
+.btns{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+.btns span{font:500 15px/1 var(--sans); padding:13px 20px; border-radius:10px}
+.btns .p{background:#fff; color:var(--navy)}
+.btns .s{border:1px solid rgba(255,255,255,.45)}
+.btns .sel{background:rgba(255,255,255,.72); color:var(--navy)}
+.btns .ic{width:44px; height:44px; padding:0; display:grid; place-items:center; background:rgba(255,255,255,.1)}
+.btns .ic svg{width:20px; height:20px; fill:none; stroke:#fff; stroke-width:1.7}
+.btns + p{font:400 14px/1.5 var(--sans); color:var(--w-dim); margin-top:-8px}
+.reds{display:flex; gap:22px; align-items:center; font:400 14px/1.4 var(--sans); color:var(--w-dim)}
+.reds i{display:inline-block; width:12px; height:12px; border-radius:50%; background:#FF0000; margin-right:8px; vertical-align:-1px}
+
+/* Outcome */
+.outcome{padding:140px 0 120px; background:radial-gradient(70% 60% at 70% 30%, #1A3A66 0%, var(--navy-2) 70%)}
+.outcome .title{grid-column:1 / span 8}
+.live{grid-column:1 / -1; margin-top:64px; display:flex; align-items:center; gap:18px; font:400 22px/1.4 var(--sans); color:var(--w-dim)}
+.live b{color:#fff; font-weight:500}
+.live i{width:12px; height:12px; border-radius:50%; background:#4ADE80; box-shadow:0 0 0 6px rgba(74,222,128,.18); flex:none}
+.stats{grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); column-gap:24px; margin-top:56px}
+.stats div{border-top:1px solid var(--w-line); padding-top:26px}
+.stats b{display:block; font:400 64px/1 var(--serif); margin-bottom:12px}
+.stats span{font:400 16px/1.5 var(--sans); color:var(--w-dim)}
+.learn{grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,1fr); column-gap:24px; margin-top:110px}
+.learn h3{grid-column:1 / -1; font:500 13px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--sand); margin-bottom:28px}
+.learn div{background:rgba(255,255,255,.05); border:1px solid var(--w-line); border-radius:20px; padding:28px}
+.learn div b{display:block; font:500 22px/1.25 var(--sans); margin-bottom:12px}
+.learn div p{font:400 16px/1.55 var(--sans); color:var(--w-dim)}
+.next{grid-column:1 / -1; margin-top:24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; font:400 15px/1 var(--sans); color:var(--w-soft)}
+.next span{padding:10px 14px; border-radius:20px; border:1px solid var(--w-line); color:var(--w-dim)}
+.thanks{grid-column:1 / -1; margin-top:140px; padding-top:40px; border-top:1px solid var(--w-line); display:flex; justify-content:space-between; align-items:baseline}
+.thanks b{font:400 64px/1 var(--serif)}
+.thanks span{font:400 16px/1 var(--sans); color:var(--w-soft)}
+
+/* Starting point: настоящие кадры концепта и финала */
+.cmp{grid-column:1 / -1; display:grid; grid-template-columns:repeat(12,1fr); column-gap:24px; row-gap:22px; padding:56px 0 8px; border-top:1px solid var(--w-line); margin-top:0}
+.lead + .cmp{margin-top:80px}
+.cmp-h{grid-column:1 / -1; display:flex; align-items:baseline; gap:18px}
+.cmp-h .num{font:500 14px/1 var(--sans); letter-spacing:.08em; color:var(--sand)}
+.cmp-h h3{font:500 28px/1.2 var(--sans)}
+.cmp-h p{font:400 18px/1.4 var(--sans); color:var(--w-soft)}
+.cmp figure{display:flex; flex-direction:column; gap:14px}
+.cmp .was{grid-column:1 / span 6; grid-row:2}
+.cmp .now{grid-column:7 / span 6; grid-row:2}
+.cmp .to{grid-column:6 / span 2; grid-row:2; align-self:center; margin-top:-10px; justify-self:center; width:52px; height:52px; border-radius:50%; background:var(--sand); display:grid; place-items:center; z-index:3}
+.cmp .to svg{width:24px; height:12px; fill:none; stroke:var(--navy-2); stroke-width:2}
+.cmp .shot{border-radius:16px; overflow:hidden; aspect-ratio:1.55; background:#0B1A30; border:1px solid var(--w-line)}
+.cmp .shot img{width:100%; height:100%; object-fit:cover; display:block}
+.cmp .was .shot img{object-position:50% 100%}
+.cmp .shot .pad{width:100%; height:100%; display:flex; align-items:center; justify-content:center; gap:20px; padding:28px; background:url(figma/map-clean.jpg) center/cover; position:relative}
+.cmp .shot .pad::before{content:""; position:absolute; inset:0; background:rgba(13,33,66,.55)}
+.cmp .shot .pad img{position:relative; width:auto; height:auto; object-fit:contain}
+.cmp .shot .pad img.wh{max-height:82%; max-width:58%}
+.cmp .shot .pad img.bd{max-width:34%}
+.cmp .shot .pad img.tl{max-width:100%; border-radius:8px}
+.cmp.wide .shot{aspect-ratio:3.2}
+.cmp figcaption{font:400 15px/1.45 var(--sans); color:var(--w-dim)}
+.cmp .was figcaption{color:var(--w-soft)}
+</style>
+</head>
+<body>
+<div id="page">
+
+<!-- ===================== 01 ОБЛОЖКА ===================== -->
+<section class="sec dark cover" id="s01">
+  <div class="bg"></div><div class="fade"></div>
+  <div class="g">
+    <dl class="meta">
+      <div><dt>Product</dt><dd>Interactive world history map</dd></div>
+      <div><dt>Role</dt><dd>UI/UX Designer</dd></div>
+      <div><dt>Scope</dt><dd>Web app · Website · Design system</dd></div>
+      <div><dt>Year</dt><dd>2026</dd></div>
+    </dl>
+    <h1>Historica</h1>
+    <p class="sub">Redesigning how people travel through 6,000 years on a world history map — and the website that brings them there.</p>
+  </div>
+  <div class="mbp"><video src="video/map-wheel.mp4" poster="video/map-wheel.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+  <div class="iph"><video src="video/site-maps-phone.mp4" poster="video/site-maps-phone.jpg" autoplay muted loop playsinline></video><img src="mockups/iphone-800.png" alt=""></div>
+</section>
+
+<!-- ===================== 02 OVERVIEW ===================== -->
+<section class="sec light overview" id="s02">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Overview</span></div>
+    <h2 class="title">One map. Six thousand years.<br><em>Every date one gesture away.</em></h2>
+
+    <div class="chain">
+      <div class="node"><small>Challenge</small><b>One cluttered strip for 6,000 years</b><p>4000 BC to today, months in later periods, and one control for all of it.</p></div>
+      <div class="arrow"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <div class="node"><small>Goal</small><b>Fast far, precise near</b><p>Long jumps and short steps, on desktop and phone, with the map still in view.</p></div>
+      <div class="arrow"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <div class="node hi"><small>Solution</small><b>Two navigation systems</b><p>A timeline for moving nearby and a wheel for exact jumps, on translucent panels.</p></div>
+    </div>
+
+    <div class="rules-cap">Three rules from the team <span>· every decision was checked against them</span></div>
+    <div class="rules">
+      <div class="rule2"><i><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></i>The map is for viewing, not for setting up tools</div>
+      <div class="rule2"><i><svg viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9"/></svg></i>More than one way to change the date</div>
+      <div class="rule2"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></i>Never more than one level of nesting</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 STARTING POINT ===================== -->
+<section class="sec dark problem" id="s03">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span><span>Starting point</span></div>
+    <h2 class="title">Right problems,<br><em>different answers.</em></h2>
+    <p class="lead">I picked the map up after a previous designer's concept, made as AI mockups. It named the right problems: picking a date was awkward, and month precision cluttered every century. I kept the problems and rebuilt the answers.</p>
+    <div class="cmp">
+      <div class="cmp-h"><span class="num">01</span><h3>The look</h3><p>From a game skin to a quiet overlay</p></div>
+      <figure class="was"><span class="tag bad">Previous concept</span><div class="shot"><img src="figma/old-concept.jpg" alt=""></div><figcaption>Gold, heavy textures and a solid bar that covers the bottom of the map</figcaption></figure>
+      <div class="to"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <figure class="now"><span class="tag good">Final design</span><div class="shot"><img src="video/map-timeline.jpg" alt=""></div><figcaption>Translucent navy panels. The map stays the hero</figcaption></figure>
+    </div>
+    <div class="cmp">
+      <div class="cmp-h"><span class="num">02</span><h3>Picking a date</h3><p>From searching to spinning</p></div>
+      <figure class="was"><span class="tag bad">Previous concept</span><div class="shot"><img src="figma/old-search-c.jpg" alt=""></div><figcaption>A search field with a list, stepped by the current granularity</figcaption></figure>
+      <div class="to"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <figure class="now"><span class="tag good">Final design</span><div class="shot"><div class="pad"><img class="wh" src="figma/c-wheel.png" alt=""><img class="bd" src="figma/c-badge.png" alt=""></div></div><figcaption>The date badge opens a wheel: century, year, month</figcaption></figure>
+    </div>
+    <div class="cmp">
+      <div class="cmp-h"><span class="num">03</span><h3>Changing the step</h3><p>From a row of buttons to a small menu</p></div>
+      <figure class="was"><span class="tag bad">Previous concept</span><div class="shot"><div class="pad" style="background:#0B1A30"><img class="tl" src="figma/old-bar.jpg" alt=""></div></div><figcaption>Four granularity buttons and a dotted scale with sparse labels</figcaption></figure>
+      <div class="to"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <figure class="now"><span class="tag good">Final design</span><div class="shot"><img src="figma/final-step.jpg" alt=""></div><figcaption>The step sits in a small menu next to the date, from one month to 100 years</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 KEY DECISION ===================== -->
+<section class="sec light key" id="s04">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".5"/></svg></span><span>Key decision</span></div>
+    <h2 class="title">Near moves. Far jumps.<br><em>Two systems, not one.</em></h2>
+    <p class="lead">A step to next year and a leap across three millennia need different controls. So the interface splits them by distance.</p>
+    <div class="range">
+      <h4>How far you want to go</h4>
+      <div class="bars">
+        <div class="bar tl">Timeline <span>drag · click · step</span></div>
+        <div class="bar wh">Wheel <span>century › year › month</span></div>
+        <div class="axis"><div>1 month</div><div>1 year</div><div>10 years</div><div>100 years</div><div>1,000 years<span>6,000 years</span></div></div>
+      </div>
+      <p class="foot">They overlap around a century, so either one works there.</p>
+    </div>
+
+    <div class="row">
+      <div class="txt">
+        <div class="num">01 · TIMELINE</div>
+        <h3>Move nearby</h3>
+        <p>The ruler at the bottom, for neighbouring years and decades.</p>
+        <div class="gest">
+          <div><i><svg viewBox="0 0 24 24"><path d="M12 3v18M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></i>Drag<small>the marker</small></div>
+          <div><i><svg viewBox="0 0 24 24"><path d="M9 9l11 4-5 2-2 5-4-11Z"/><path d="M5 5 3 3M9 4V2M4 9H2"/></svg></i>Click<small>the ruler</small></div>
+          <div><i><svg viewBox="0 0 24 24"><path d="M3 17h4v-4h4V9h4V5h6"/></svg></i>Step<small>1 month – 100 years</small></div>
+        </div>
+      </div>
+      <div class="dev mbp"><video src="video/map-timeline.mp4" poster="video/map-timeline.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+    </div>
+    <div class="row flip">
+      <div class="txt">
+        <div class="num">02 · WHEEL</div>
+        <h3>Jump far</h3>
+        <p>The date badge opens a wheel for exact, far jumps.</p>
+        <div class="steps"><b class="hi">Badge</b><i>→</i><b>Century</b><i>→</i><b>Year</b><i>→</i><b>Month*</b></div>
+        <p class="fn">* Only from 1500 BC, where the data has months. BC and CE share one wheel, with no year zero. An exact date can still be typed, for example 586 BC.</p>
+      </div>
+      <div class="dev mbp"><video src="video/map-wheel.mp4" poster="video/map-wheel.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 04 LAYERS ===================== -->
+<section class="sec dark layers" id="s05">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span><span>Layers</span></div>
+    <h2 class="title">Context on demand.<br><em>The map stays the hero.</em></h2>
+    <p class="lead">Extra data never sits on the map by default. One panel, simple switches, and one overlay at a time.</p>
+    <div class="row">
+      <div class="dev mbp"><video src="video/map-layers.mp4" poster="video/map-layers.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+      <div class="txt">
+        <div class="num">03 · LAYERS PANEL</div>
+        <h3>Switch, don't configure</h3>
+        <div class="stack">
+          <div class="lv ov"><h5>Overlay</h5><em>one at a time</em><div class="chips"><span>None</span><span class="on">Languages</span></div></div>
+          <div class="lv dl"><h5>Data layers</h5><em>on / off</em><div class="chips"><span>Countries</span><span>Provinces</span><span>Cities</span><span>Events</span></div></div>
+          <div class="lv bs"><h5>Base map</h5><em>always visible</em></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 05 WEBSITE ===================== -->
+<section class="sec light site" id="s06">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span><span>Website</span></div>
+    <h2 class="title">The website<br><em>that leads to the map.</em></h2>
+    <p class="lead">Each product page explains one tool and ends with a way into it. The map itself is the background, so the page shows the product instead of describing it.</p>
+    <div class="pair">
+      <div class="mbp"><video src="video/site-maps.mp4" poster="video/site-maps.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+      <div class="iph"><video src="video/site-maps-phone.mp4" poster="video/site-maps-phone.jpg" autoplay muted loop playsinline></video><img src="mockups/iphone-800.png" alt=""></div>
+    </div>
+    <div class="path">
+      <div class="st"><small>01</small><b>One page, one tool</b><p>Maps, Map Builder, About</p></div>
+      <div class="arrow"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <div class="st"><small>02</small><b>Show, don't describe</b><p>Real map screens behind the text</p></div>
+      <div class="arrow"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <div class="st"><small>03</small><b>Same story on a phone</b><p>Text and screens stacked</p></div>
+      <div class="arrow"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg></div>
+      <div class="st end"><small>04</small><b>Into the map</b><p>Every page ends with a way in</p></div>
+    </div>
+    <div class="row">
+      <div class="txt">
+        <div class="num">04 · MAP BUILDER</div>
+        <h3>Make your own map of the past</h3>
+        <p>The page walks through the tool step by step, with its own screens.</p>
+        <ol class="vsteps"><li><b>Pick a year and an area</b></li><li><b>Rewrite what happened</b></li><li><b>Make it look your way</b></li><li><b>Tell the story</b></li><li class="hi"><b>Share it as a GIF</b></li></ol>
+      </div>
+      <div class="dev mbp"><video src="video/site-map-builder.mp4" poster="video/site-map-builder.jpg" autoplay muted loop playsinline></video><img src="mockups/mbp-2400.png" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 07 PROCESS ===================== -->
+<section class="sec dark process" id="s07">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12h18M7 8v8M12 6v12M17 9v6"/></svg></span><span>Process</span></div>
+    <h2 class="title">From a test task<br><em>to production in five months.</em></h2>
+    <div class="tline">
+      <div class="ph"><small>July</small><h4>Test task</h4><ul><li>Audit of the old interface</li><li>Two navigation concepts</li><li>Key frames for the team</li></ul></div>
+      <div class="ph"><small>August</small><h4>Map interface</h4><ul><li>30+ Figma components with variants</li><li>Collapsible time panel</li><li>Layers and base map panels</li><li>Handoff to development</li></ul></div>
+      <div class="ph"><small>December</small><h4>Website</h4><ul><li>Maps and Map Builder pages</li><li>Desktop 1440 and mobile 375</li><li>Shared tokens for map and site</li><li>Figma library and handoff</li></ul></div>
+      <div class="ph now"><small>Now</small><h4>Live</h4><ul><li>Navigation system on map.historica.org</li><li>Developers adjusted some placements</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 DESIGN SYSTEM ===================== -->
+<section class="sec light ds" id="s08">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg></span><span>Design system</span></div>
+    <h2 class="title">One system<br><em>for the map and the site.</em></h2>
+    <p class="lead">Buttons used to come in three looks. Now the map and both pages follow the same rules.</p>
+
+    <div class="card colors"><h4>Colour</h4>
+      <div class="sw">
+        <div><i style="background:#122C51"></i><b>Navy #122C51</b>Panels at 80%, the map shows through</div>
+        <div><i style="background:#fff"></i><b>White</b>Text, ticks, primary buttons</div>
+        <div><i style="background:#E2B867"></i><b>Sand #E2B867</b>Website accent</div>
+        <div><i style="background:#FF0000"></i><b>Red #FF0000</b>Only three things, see below</div>
+      </div>
+    </div>
+    <div class="card type"><h4>Type</h4>
+      <div class="tp">
+        <div><span class="sample-s">Aa</span><p><b>EB Garamond</b>Website headings, the brand voice</p></div>
+        <div><span class="sample-r">1500</span><p><b>Roboto</b>All interface text. Tabular figures keep the ruler and the wheel steady.</p></div>
+      </div>
+    </div>
+
+    <div class="card comps"><h4>Components</h4>
+      <img class="tl" src="figma/c-timeline.png" alt="Timeline component">
+      <img class="wh" src="figma/c-wheel.png" alt="Date wheel component">
+      <div class="side">
+        <img class="bd" src="figma/c-badge.png" alt="Date badge component">
+        <div class="btns"><span class="p">Primary</span><span class="s">Secondary</span><span class="sel">Selected</span><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span></div>
+        <p>One primary button per group. Selected is 72% white, so the primary stays the lightest.</p>
+        <div class="reds"><span><i></i>Time marker</span><span><i></i>Place pin in feedback</span><span><i></i>Required field *</span></div>
+        <p style="font:400 14px/1.5 var(--sans); color:var(--w-dim); margin-top:-8px">Red is reserved for these three, so nothing competes with the marker.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 09 OUTCOME ===================== -->
+<section class="sec dark outcome" id="s09">
+  <div class="g">
+    <div class="kicker"><span class="ico"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span><span>Outcome</span></div>
+    <h2 class="title">Shipped<br><em>and live in production.</em></h2>
+    <div class="live"><i></i><span>The navigation system is live on <b>map.historica.org</b>. The developers rearranged some elements, while the system and its rules stayed as designed.</span></div>
+    <div class="stats">
+      <div><b>2</b><span>navigation systems instead of one overloaded strip</span></div>
+      <div><b>5.7%</b><span>of the screen for the open time panel, down from 15.4%</span></div>
+      <div><b>6,000</b><span>years, from 4000 BC to today, on one map</span></div>
+      <div><b>30+</b><span>Figma components handed to development</span></div>
+    </div>
+    <div class="learn">
+      <h3>What I learned</h3>
+      <div><b>Split by distance, not by unit</b><p>Years versus months was the wrong split. Near versus far made both controls simple.</p></div>
+      <div><b>Rules before sketches</b><p>Three team constraints turned long debates into quick checks.</p></div>
+      <div><b>Show the product</b><p>On the website, real map screens explained more than any copy.</p></div>
+    </div>
+    <div class="next">Next <span>Events list for the selected year</span><span>Inertial wheel scrolling</span><span>Era marker in the century column</span></div>
+    <div class="thanks"><b>Thank you</b><span>UI/UX Designer · Historica · 2026</span></div>
+  </div>
+</section>
+
+</div>
+<script>
+/* Холст 1440 масштабируется под ширину окна — страница открывается в 100% */
+(function(){
+  var p = document.getElementById('page');
+  function fit(){
+    var k = window.innerWidth / 1440;
+    p.style.transform = 'scale(' + k + ')';
+    document.body.style.height = (p.offsetHeight * k) + 'px';
+  }
+  window.addEventListener('resize', fit); window.addEventListener('load', fit); fit();
+})();
+</script>
+</body>
+</html>
