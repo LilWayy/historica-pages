@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"> <!-- без значка: иначе браузер просит favicon.ico и пишет 404 в консоль -->
+<title>Technology | Historica</title>
+<!-- Метка «скрипты работают». Без неё страница показывается неподвижной:
+     просмотрщики в мессенджерах и «Файлах» iPhone скрипты не выполняют,
+     и раньше на их месте был пустой синий экран (4 декабря 2026). -->
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Шрифты как на historica.org: заголовки EB Garamond, текст Roboto (Light — основной) -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Шаблон страницы сайта (site-kit) =====
+   Пустая страница в стиле Maps и Map Builder: шапка, меню, вход, подвал.
+   Новая страница = копия этого файла; своё содержимое — в <main> и в блок
+   «СВОИ СТИЛИ СТРАНИЦЫ» внизу. Общие блоки между метками не правим руками:
+   их пишет design-tokens/sync_tokens.py из design-tokens/shared.css. */
+:root{
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+  --pad: max(32px, calc((100vw - var(--container)) / 2));  /* поле: колонка 1200, не уже 32 */
+  --head: 120px;
+  --screen: 100vh;
+}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)}
+a{color:inherit}
+
+/* ---------- шапка: закреплена, прозрачная с затемнением сверху ---------- */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный */
+  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — ещё и в меню профиля; в шапке — кнопка .donate (блок ниже) */
+.signed-in .head-cta > .btn:not(.solid):not(.donate),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login):not(.donate){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ---------- донат в шапке: всегда на виду (14 декабря 2026) ----------
+   Был в шапке только у гостя и уже 1280 уходил в бургер; с Log in и у вошедшего —
+   только в подвале и в меню профиля. Андрей: донат должен быть сразу. Теперь кнопка
+   .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
+   уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
+   стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 var(--s-16)}
+.btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+@media (max-width: 1439px){
+  .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+  .head-cta > .btn.donate span{display:none}
+}
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 var(--s-16); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+/* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
+   справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
+@media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
+@media (min-width: 768px) and (max-width: 1119px){ .signed-in .head-cta > .btn.donate{display:none} }
+@media (max-width: 560px){ .signed-in .head-cta > .btn.donate, .guest-login .head-cta > .btn.donate{display:none} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+
+/* появление шапки */
+@keyframes head-in{from{opacity:0; transform:translateY(-14px)}}
+.js .site-head{animation: head-in var(--dur-5) var(--ease-out) .15s backwards}
+@media (prefers-reduced-motion: reduce){ .js .site-head{animation:none} }
+
+/* ---------- содержимое страницы ----------
+   Отступ сверху — под закреплённую шапку. */
+main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) - 200px)}
+
+/* ---------- подвал: рельеф и зерно поверх --deep ---------- */
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+.site-foot::before, .site-foot::after{content:""; position:absolute; inset:0; pointer-events:none}
+.site-foot::before{background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+.site-foot::after{opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot > *{position:relative; z-index:1}
+
+/* ---------- шапка на узких экранах ----------
+   Уже 1280 «Make a Donation» уходит в меню, уже 1120 — вкладки. */
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid):not(.donate):not(.login){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+@media (max-width: 1000px){ :root{--pad:32px; --head:80px} }
+@media (max-width: 560px){
+  :root{--pad:16px}
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta .btn{padding:0 var(--s-16)}
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))}
+  .menu-panel .btn{padding:0 var(--s-16)}
+
+  /* подвал на телефоне — как на сайте: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{margin-bottom:var(--s-8)}
+  .foot-bottom a{order:-1; font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+
+/* ================= СВОИ СТИЛИ СТРАНИЦЫ ================= */
+/* ---------- Technology (каркас, вариант «How it works + читалка», 17 декабря 2026) ----------
+   Экран 1 — How it works (текст команды). Со второго экрана — читалка как на текущем сайте
+   (список слева, текст справа), но у списка своя прокрутка, в нём 13 статей, а не 113
+   заголовков, новые сверху. Новых цветов нет. Картинки статей — по ссылкам с CDN Webflow. */
+:root{
+  --accent:#E2B867;
+  --colw: calc((var(--container) - 11 * var(--gutter)) / 12);
+  --span-6: calc(6 * var(--colw) + 5 * var(--gutter));
+  --span-8: calc(8 * var(--colw) + 7 * var(--gutter));
+  --panel: rgba(18,44,81,0.8);
+  --text-glow: 0 1px 12px rgba(11,30,58,0.6);
+  --side-top: calc(var(--head) + var(--s-24));
+}
+main.tech{padding:0; overflow-x:clip}
+.tech .kicker{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.tech h1{font:var(--ts-h1); margin-top:var(--s-16); text-wrap:balance}
+.tech .lead{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2); max-width:var(--span-8)}
+.tech .actions{display:flex; flex-wrap:wrap; gap:var(--s-16); margin-top:var(--s-48)}
+.btn.solid.accent{background:var(--accent); border-color:var(--accent); color:var(--navy)}
+.btn.solid.accent:hover{filter:brightness(1.08)}
+
+/* фон — рельеф и зерно, как в About us */
+html{background:var(--deep)}
+body{background:transparent}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.08;
+  background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot{background:transparent}
+.site-foot::before, .site-foot::after{display:none}
+
+/* 1. How it works — на высоту окна; три шага в три колонки (по 4 из 12) */
+.hero{min-height:100vh; min-height:100svh; display:flex; flex-direction:column; justify-content:center;
+  padding:calc(var(--head) + var(--s-48)) var(--pad) var(--s-64)}
+.hero h1{font:400 clamp(48px, 5.6vw, 80px)/1.05 var(--serif)}
+/* шаги — заголовок 20, не 32: в 32 ломались в две строки и спорили с h1 */
+.how{list-style:none; margin:var(--s-64) 0 0; padding:0}
+.how i{font:var(--ts-num); font-style:normal; font-variant-numeric:tabular-nums; color:var(--accent)}
+.how h2{margin-top:var(--s-8); font:var(--ts-label); text-wrap:balance}
+.how p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-2)}
+.how-fig{position:relative; margin:0}
+.how-fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
+
+/* шаги — три карточки: картинка шага сверху, под ней полный текст (вариант В, выбран 17 дек 2026) */
+.how{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--gutter)}
+.how > li{display:flex; flex-direction:column; border-radius:var(--r-l); border:1px solid var(--line); overflow:hidden;
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.how-fig{aspect-ratio:16/9; background:var(--navy); border-bottom:1px solid var(--line)}
+.how-txt{padding:var(--s-24)}
+
+/* 2. читалка: список — колонки 1–3, текст — 4–11 (8 колонок: длинная строка не читается) */
+.reader{display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); align-items:start;
+  padding:var(--s-48) var(--pad) 0; border-top:1px solid var(--line)}
+.side{grid-column:1 / 4; position:sticky; top:var(--side-top)}
+/* своя прокрутка: высота — окно минус шапка и поля; колесо над списком листает только список */
+.toc{max-height:calc(100vh - var(--side-top) - var(--s-24)); overflow-y:auto; overscroll-behavior:contain;
+  padding-right:var(--s-8); scrollbar-width:thin; scrollbar-color:var(--track) transparent}
+.toc-head{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent); padding:0 0 var(--s-16)}
+.toc-y{margin-top:var(--s-24); padding:0 0 var(--s-8) var(--s-16); font:var(--ts-label); color:var(--text-3)}
+.toc-head + .toc-y{margin-top:0}
+.toc ol{list-style:none; margin:0; padding:0; border-left:1px solid var(--track)}
+.toc a{position:relative; display:block; text-decoration:none; color:var(--text-2); border-radius:0 var(--r-m) var(--r-m) 0; transition:color var(--dur-2) var(--ease), background var(--dur-2) var(--ease)}
+.toc a:hover{color:var(--white); background:var(--hover)}
+.toc a:focus-visible{outline:var(--focus); outline-offset:-2px}
+.toc .art{padding:var(--s-8) var(--s-12) var(--s-8) var(--s-16)}
+.toc .art b{display:block; font:var(--ts-body-m)}
+.toc .art small{display:block; font:var(--ts-small); color:var(--text-3)}
+/* текущая статья: белая засечка на линии (не красная) — растёт по мере чтения */
+.toc li.on > .art{color:var(--white)}
+.toc li.on > .art::after{content:""; position:absolute; left:-1px; top:0; width:2px; height:calc(4px + var(--p, 0) * (100% - 4px)); background:var(--white)}
+/* подзаголовки — только у текущей статьи */
+.toc .subs{display:none; border-left:0; padding:var(--s-4) 0 var(--s-8)}
+.toc li.on > .subs{display:block}
+.toc .subs a{padding:var(--s-4) var(--s-12) var(--s-4) var(--s-32); font:var(--ts-small)}
+.toc .subs a.on{color:var(--white)}
+.side-btn{display:none}
+
+.posts{grid-column:4 / 12; min-width:0}
+.post{padding:0 0 var(--s-64); scroll-margin-top:var(--side-top)}
+.post + .post{padding-top:var(--s-64); border-top:1px solid var(--line)}
+.post-meta{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.post-meta span{color:var(--text-3)}
+.post-meta span::before{content:"·"; margin:0 var(--s-8)}
+.post h2.pt{margin-top:var(--s-12); font:var(--ts-h2); text-wrap:balance}
+.post h3{margin-top:var(--s-48); font:var(--ts-label-l); text-wrap:balance; scroll-margin-top:var(--side-top)}
+.post h4{margin-top:var(--s-32); font:var(--ts-lead-m)}
+.post p, .post li{font:var(--ts-lead); color:var(--text-2)}
+.post p{margin-top:var(--s-16)}
+.post strong{color:var(--white); font-weight:500}
+.post a{color:var(--white); text-underline-offset:3px}
+.post code{font-size:.9em; padding:0 var(--s-4); border-radius:4px; background:var(--hover); color:var(--white)}
+.post ul, .post ol{margin-top:var(--s-12); padding-left:var(--s-24)}
+.post li + li{margin-top:var(--s-8)}
+.post figure{margin:var(--s-32) 0 0}
+.post figure img{display:block; max-width:100%; height:auto; margin:0 auto; border-radius:var(--r-m); border:1px solid var(--line); background:var(--navy)}
+.post figcaption{margin-top:var(--s-12); font:var(--ts-caption); color:var(--text-2); text-align:center}
+
+/* 3. финал — как в About us */
+.outro{position:relative; overflow:hidden; isolation:isolate; margin:var(--s-80) var(--pad); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.outro-map{position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover}
+.outro::before{content:""; position:absolute; inset:0; z-index:-1; background:rgba(11,30,58,.5)}
+.outro h2, .outro p{text-shadow:var(--text-halo)}
+.outro h2{font:var(--ts-h2)}
+.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-2)}
+.outro .actions{justify-content:center}
+
+/* сборка первого экрана — как в About us */
+.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out); transition-delay:var(--d, 0ms)}
+.js .asm:not(.on) .asm-a{opacity:0; transform:var(--from)}
+.hero-in{--from:translateY(24px)}
+.how{--from:translateY(32px); --d:150ms}
+.hero .actions{--from:translateY(16px); --d:450ms}
+@media (prefers-reduced-motion: reduce){ .asm-a{transition:none} .js .asm:not(.on) .asm-a{opacity:1; transform:none} }
+
+/* планшет и телефон: список — кнопкой «Contents» в полосе под шапкой, открывается поверх текста */
+@media (max-width: 1000px){
+  .hero{min-height:0}
+  .how{grid-template-columns:1fr}
+  .reader{display:block; padding-top:0}
+  .side{position:sticky; top:var(--head); z-index:5; margin:0 calc(-1 * var(--pad)); padding:var(--s-8) var(--pad);
+    background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); border-bottom:1px solid var(--line)}
+  .side-btn{display:flex; align-items:center; gap:var(--s-12); width:100%; height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m);
+    background:var(--hover); border:1px solid var(--glass-stroke); color:var(--white); font:var(--ts-body-m); cursor:pointer; text-align:left}
+  .side-btn-cur{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--ts-small); color:var(--text-2)}
+  .side-btn svg{width:var(--icon-s); height:var(--icon-s); flex:none; transition:transform var(--dur-2) var(--ease)}
+  .side-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+  .side-btn:focus-visible{outline:var(--focus); outline-offset:2px}
+  .toc{display:none; max-height:min(70vh, 560px); margin-top:var(--s-8); padding:var(--s-16) var(--s-8) var(--s-16) 0}
+  .side.open .toc{display:block}
+  /* открытый список — сплошной: сквозь полупрозрачную панель текст статьи мешал читать пункты */
+  .side.open{background:var(--navy)}
+  .toc-head{display:none}
+  .toc-head + .toc-y, .toc-y:first-child{margin-top:0}
+  .post, .post h3{scroll-margin-top:calc(var(--head) + var(--ctl) + var(--s-32))}
+  .post:first-child{padding-top:var(--s-40)}
+}
+@media (max-width: 700px){
+  .hero{padding-top:calc(var(--head) + var(--s-32))}
+  .hero h1{font:var(--ts-h1)}
+  .post h2.pt{font:var(--ts-label-l)}
+  .post h3{font:var(--ts-label)}
+  .post p, .post li{font:var(--ts-body)}
+  .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
+  .tech .actions .btn{flex:1 1 auto; justify-content:center}
+}
+
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="https://www.historica.org/blog">Blog</a>
+    <a href="https://www.historica.org/news">News</a>
+    <a href="index.html" aria-current="page" class="on">Technology</a>
+    <a href="../maps-new/index.html">Maps</a>
+    <a href="../map-builder-new/index.html">Map Builder</a>
+    <a href="../about-new/index.html">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn donate" href="#" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="https://www.historica.org/blog">Blog</a>
+          <a href="https://www.historica.org/news">News</a>
+          <a href="index.html" aria-current="page" class="on">Technology</a>
+          <a href="../maps-new/index.html">Maps</a>
+          <a href="../map-builder-new/index.html">Map Builder</a>
+          <a href="../about-new/index.html">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="#">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="#">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+<main class="tech">
+
+  <!-- 1. Первый экран — How it works. Три шага — текст команды (17 декабря 2026), дословно.
+       Экран на высоту окна: читалка начинается со второго экрана. -->
+  <section class="hero" id="how">
+    <div class="hero-in">
+      <div class="kicker">Technology</div>
+      <h1>How AI draws the map of history</h1>
+      <p class="lead">From historical records to the map you see: our approach in three steps, and a lab diary of how it changed since 2022.</p>
+    </div>
+    <ol class="how">
+      <li>
+        <figure class="how-fig"><img src="media/how-1-data.jpg" alt="Europe around 1200: settlements as dots, coloured by the state that held them" loading="lazy"></figure>
+        <div class="how-txt">
+        <i>01</i>
+        <h2>Historical Data Collection &amp; Processing</h2>
+        <p>Our maps are built using historical records, academic research, geographical data, and manually collected reference information. We process these sources using AI-assisted tools to create structured datasets describing the historical ownership and political affiliation of settlements, cities, and other locations.</p>
+        </div>
+      </li>
+      <li>
+        <figure class="how-fig"><img src="media/how-2-borders.jpg" alt="The same area with reconstructed state borders" loading="lazy"></figure>
+        <div class="how-txt">
+        <i>02</i>
+        <h2>Territorial Reconstruction</h2>
+        <p>We combine this information with a database of geographical reference points and natural geographical features to reconstruct the approximate territorial boundaries of historical states and other political entities.</p>
+        </div>
+      </li>
+      <li>
+        <figure class="how-fig"><img src="media/how-3-map.jpg" alt="The finished Historica map of Europe in 1200" loading="lazy"></figure>
+        <div class="how-txt">
+        <i>03</i>
+        <h2>Map Generation &amp; Refinement</h2>
+        <p>The resulting data is processed by our own map-building engine, which generates the actual maps. We continuously improve the results by adding new reference points, correcting inaccuracies, and filling gaps in our historical datasets.</p>
+        </div>
+      </li>
+    </ol>
+    <div class="actions">
+      <a class="btn solid accent" href="https://map.historica.org/">Explore the map</a>
+      <a class="btn" href="#oct-2026">Read the latest update</a>
+    </div>
+  </section>
+
+  <!-- 2. Читалка: слева список статей (своя прокрутка, новые сверху, по годам),
+       справа текст. Подзаголовки видны только у статьи, которую читают сейчас.
+       Тексты статей — с сайта как есть (правит автор статей, не дизайнер). -->
+  <section class="reader" id="diary" aria-label="Lab diary">
+    <aside class="side">
+      <button class="side-btn" type="button" aria-expanded="false" aria-controls="toc">
+        <span class="side-btn-t">Contents</span><span class="side-btn-cur"></span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <nav class="toc" id="toc" aria-label="Lab diary articles">
+        <div class="toc-head">Lab diary</div>
+        <div class="toc-y">2026</div>
+        <ol>
+        <li class="art-li"><a class="art" href="#oct-2026"><small>October 2026</small><b>Quality score and Nvidia</b></a><div class="subs"><a href="#oct-2026-1">Historical Maps Update: 400 BCE – 300 BCE</a><a href="#oct-2026-2">Historical Maps Update: 1000–1300</a><a href="#oct-2026-3">Local Models and Less Manual Work</a><a href="#oct-2026-4">Improved Regions</a><a href="#oct-2026-5">AI-Based Map Quality Metric</a><a href="#oct-2026-6">Historica Joins the Nvidia Inception Program</a></div></li>
+        <li class="art-li"><a class="art" href="#aug-2026"><small>August 2026</small><b>Cleaner borders, events map</b></a><div class="subs"><a href="#aug-2026-1">General Map Improvements</a><a href="#aug-2026-2">Additional Map Fixes</a><a href="#aug-2026-3">Automatic map fixing</a><a href="#aug-2026-4">Historical Events Map</a><a href="#aug-2026-5">Academic data</a><a href="#aug-2026-6">Looking Ahead</a></div></li>
+        <li class="art-li"><a class="art" href="#mar-2026"><small>March 2026</small><b>Geography and new sources</b></a><div class="subs"><a href="#mar-2026-1">Historical Map Improvements</a><a href="#mar-2026-2">Map Builder: Optimization and Stability Improvements</a><a href="#mar-2026-3">New Geo-Features Algorithm</a><a href="#mar-2026-4">Source diversification</a></div></li>
+        </ol>
+        <div class="toc-y">2025</div>
+        <ol>
+        <li class="art-li"><a class="art" href="#aug-2025"><small>August 2025</small><b>Conflict zones and labels</b></a><div class="subs"><a href="#aug-2025-1">Prototyping Conflict Zone Layers</a><a href="#aug-2025-2">State Name Rendering</a><a href="#aug-2025-3">Early Development of a Historical Data Parsing System</a></div></li>
+        <li class="art-li"><a class="art" href="#jun-2025"><small>June 2025</small><b>Coastlines and Map Tool</b></a><div class="subs"><a href="#jun-2025-1">Highlights</a><a href="#jun-2025-2">Historica Map Tool</a></div></li>
+        <li class="art-li"><a class="art" href="#apr-2025"><small>April 2025</small><b>From images to places</b></a><div class="subs"><a href="#apr-2025-1">Data gathering</a><a href="#apr-2025-2">Point clusterization and alpha shape</a><a href="#apr-2025-3">Of course this approach has several problems that we dealt with:</a></div></li>
+        </ol>
+        <div class="toc-y">2024</div>
+        <ol>
+        <li class="art-li"><a class="art" href="#nov-2024"><small>November 2024</small><b>Machine learning for borders</b></a><div class="subs"><a href="#nov-2024-1">Experiments with Boundary Generation Models</a><a href="#nov-2024-2">1. Classical ML Algorithms</a><a href="#nov-2024-3">2. Deep Learning Approaches</a><a href="#nov-2024-4">3. Autoencoders</a><a href="#nov-2024-5">4. Combining ML with Geographic Rules</a><a href="#nov-2024-6">Challenges and Future Outlook</a><a href="#nov-2024-7">Fine-Tuning Geodata and “Filling the Gaps”</a><a href="#nov-2024-8">Clustered Event Visualization</a><a href="#nov-2024-9">Continued Application Optimization</a><a href="#nov-2024-10">Current Tasks and Plans</a><a href="#nov-2024-11">Join the Discussion</a></div></li>
+        <li class="art-li"><a class="art" href="#oct-2024"><small>October 2024</small><b>From text to territory</b></a><div class="subs"><a href="#oct-2024-1">Extending LLM Applications to Geospatial Data</a><a href="#oct-2024-2">Experiments with LLM-Based ETL Pipeline for Geodata</a><a href="#oct-2024-3">Experiments with Visual Data and LLM-Based ETL Pipeline</a><a href="#oct-2024-4">Leveraging Open Data for Database Enrichment</a><a href="#oct-2024-5">Generating Political Borders of States</a><a href="#oct-2024-6">Approaches We Are Using and Considering:</a><a href="#oct-2024-7">Current Progress:</a><a href="#oct-2024-8">Developing an Interactive Application</a><a href="#oct-2024-9">Conclusion</a></div></li>
+        <li class="art-li"><a class="art" href="#jul-2024"><small>July 2024</small><b>From text to ontology</b></a><div class="subs"><a href="#jul-2024-1">Methodology</a><a href="#jul-2024-2">Ontology: Working with the Database</a><a href="#jul-2024-3">Results</a><a href="#jul-2024-4">Discussion</a><a href="#jul-2024-5">Conclusion</a></div></li>
+        <li class="art-li"><a class="art" href="#may-2024"><small>May 2024</small><b>LLMs for annotation</b></a><div class="subs"><a href="#may-2024-1">Introduction</a><a href="#may-2024-2">Review of the University of Barcelona&#x27;s Study</a><a href="#may-2024-3">Automatic Annotation of Historical Data</a><a href="#may-2024-4">Capabilities of LLMs for Automatic Annotation</a><a href="#may-2024-5">Experiment with LLMs</a><a href="#may-2024-6">Data Collection for the Experiment</a><a href="#may-2024-7">Overview of the Experiment</a><a href="#may-2024-8">Comparative Analysis of Models</a><a href="#may-2024-9">Model Performance Summary</a><a href="#may-2024-10">Conclusions</a><a href="#may-2024-11">References</a></div></li>
+        </ol>
+        <div class="toc-y">2023</div>
+        <ol>
+        <li class="art-li"><a class="art" href="#apr-2023"><small>April 2023</small><b>Measuring maps with LPIPS</b></a><div class="subs"><a href="#apr-2023-1">Reminder about data</a><a href="#apr-2023-2">Metric description</a><a href="#apr-2023-3">How LPIPS can be used?</a><a href="#apr-2023-4">Comparing LPIPS for similar images</a><a href="#apr-2023-5">Relation of age differences between maps</a><a href="#apr-2023-6">A note on resolution</a><a href="#apr-2023-7">Conclusions</a></div></li>
+        <li class="art-li"><a class="art" href="#feb-2023"><small>February 2023</small><b>Maps with Stable Diffusion</b></a><div class="subs"><a href="#feb-2023-1">Training StableDiffusion model on real maps</a><a href="#feb-2023-2">Conclusions</a><a href="#feb-2023-3">Additional steps that may be taken into consideration</a><a href="#feb-2023-4">Next steps with regard to overall project development</a></div></li>
+        </ol>
+        <div class="toc-y">2022</div>
+        <ol>
+        <li class="art-li"><a class="art" href="#dec-2022"><small>December 2022</small><b>A toy dataset</b></a><div class="subs"><a href="#dec-2022-1">Project Goals and our ideas</a><a href="#dec-2022-2">Used data</a><a href="#dec-2022-3">Experiments and results</a><a href="#dec-2022-4">Experiments conclusions</a></div></li>
+        </ol>
+      </nav>
+    </aside>
+    <div class="posts">
+      <article class="post" id="oct-2026">
+        <div class="post-meta">October 2026</div>
+        <h2 class="pt">Historica Map Updates</h2>
+        <p>This month’s technology update focuses on the quality of our historical maps. We have updated two periods, <strong>400 BCE–300 BCE</strong> and <strong>1000–1300,</strong> introduced an AI-based map quality metric, and Historica has been accepted into the <strong>Nvidia Inception program</strong>.</p><h3 id="oct-2026-1">Historical Maps Update: 400 BCE – 300 BCE</h3><p>This update covers a 100-year period between <strong>400 BCE and 300 BCE</strong>. We selected it as a stress test for our data processing pipeline: the rise and fall of the <strong>Macedonian Empire of Alexander the Great</strong> produced major, rapid border changes within a single century.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6ad77d7ef0e4edaab4b85f99_output_big_compare.gif"></figure><p>Comparison of the previous map version (left) and the updated version (right). Our new data processing method reconstructs how Macedonia gradually expands across the Middle East, instead of appearing on the map in a single year. It also shows how the empire fragmented and collapsed in the chaos that followed Alexander’s death.</p><p>Our goal is to raise the quality and precision of our maps until they become a reliable source of historical maps, supported by events and historical context.</p><h3 id="oct-2026-2">Historical Maps Update: 1000–1300</h3><p>The second update covers a much longer period: 300 years between <strong>1000 and 1300</strong>. It improves map quality across the whole period, with major historical improvements for the <strong>Crusader States</strong>, the <strong>Islamic states</strong> and the <strong>Baltic region</strong>. It also marks a milestone for our data processing method: almost all biased manual work is now removed from map improvement, and a new AI-based metric measures map quality.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6ad77c89a9649e351fbc5c14_output_small.gif"></figure><h3 id="oct-2026-3">Local Models and Less Manual Work</h3><p>By combining local models with cross-context analysis of historical data points, we achieved a major improvement in map quality. We also reached one of the project’s key goals: <strong>removing almost all biased manual work</strong> from the map improvement process, except for general map verification. This allows us to update the maps iteratively, improving them with every cycle.</p><h3 id="oct-2026-4">Improved Regions</h3><p><em>The update improves map quality for the </em><strong><em>Crusader States</em></strong><em> and brings major historical improvements for the </em><strong><em>Islamic states</em></strong><em> and the </em><strong><em>Baltic region</em></strong><em>.</em></p><p><em>Our work now extends beyond general map improvements: we are developing the ability to show smaller-scale historical events on the maps, such as the </em><strong><em>rise and fall of the Crusader States</em></strong><em>.</em></p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6ad74b2b3d32a9f24a24cb23_f40d4645.png"></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6ad74b2b7194ba07d5a69140_f1d5bf59.png"><figcaption>before / after the update</figcaption></figure><h3 id="oct-2026-5">AI-Based Map Quality Metric</h3><p>We have also introduced a new system of map quality metrics. By comparing our old and new maps with AI, we can now produce a more abstract but clear quality score on a scale from <strong>0 to 100</strong>. For the period between 1000 and 1300, the score improved from <strong>38.6 to 75.6</strong>.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6ad74b2a60f20d982aad75b9_7d68e677.png"><figcaption><em>[Images: old and new versions of the maps]</em></figcaption></figure><h3 id="oct-2026-6">Historica Joins the Nvidia Inception Program</h3><p><em>Historica has been accepted into the </em><strong><em>Nvidia Inception program</em></strong><em>, expanding the technical resources available for the continued development of its historical maps.</em></p><p><em>Nvidia is a technology company best known for its GPUs, the standard hardware for training and running AI models. NVIDIA Inception is its program for technology startups, with a global community of over 25,000 members.</em></p><p><em>For Historica, this means access to more technical resources for the work described in this update: improving the maps with local models and measuring their quality with an AI-based metric. It also gives the project more room to move from improving individual periods to improving the maps as a whole.</em></p>
+      </article>
+      <article class="post" id="aug-2026">
+        <div class="post-meta">August 2026</div>
+        <h2 class="pt">Historica Map Updates</h2>
+        <p>Over the past few months, we&#x27;ve been working behind the scenes to make Historica maps faster, more accurate, and more visually refined. This update introduces a range of improvements across our historical maps, from enhanced rendering algorithms and cleaner borders to new features and numerous bug fixes. We&#x27;re excited to give you a first look at what&#x27;s coming in our next maps release.</p><h3 id="aug-2026-1">General Map Improvements</h3><p><strong>1. Polygon Smoothing Enhancements</strong></p><p>We have significantly improved our polygon smoothing algorithms to create cleaner and more accurate borders across the map. These updates eliminate the empty gaps and visual artifacts that previously appeared in areas where three or more polygons met at a shared boundary. As a result, borders now connect seamlessly, producing smoother transitions, greater geographic consistency, and a more polished visual experience across the entire map.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a438c3e94dae34682915e_c19b5644.png"><figcaption>The old version of borders between three and more states.</figcaption></figure><p>The result is a much smoother and more natural-looking map, with cleaner borders that are visually consistent and easier to interpret.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a43b711238ca16a6b1f60_edfe4c1b.png"><figcaption>The new version of borders.</figcaption></figure><p><strong>2. Capitals and Major City Improvements</strong></p><p>We&#x27;ve significantly expanded our dataset by adding many major towns and cities that were previously missing. This enhancement not only makes the maps more comprehensive but also improves their overall accuracy, as information about larger settlements is generally better documented and more consistent across historical sources.</p><p>In parallel, we&#x27;re continuing to enrich the maps by identifying and visualizing historical capital cities, making it easier to distinguish political centers from other settlements and better understand the administrative landscape of different periods.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a444d5b3c88b2f990d6cc_4192edfe.png"></figure><h3 id="aug-2026-2">Additional Map Fixes</h3><p>Alongside these larger improvements, we resolved numerous smaller issues to further enhance the quality and reliability of the maps.</p><ul><li><strong>Settlement coordinates:</strong> We reviewed and corrected the coordinates of towns that were mistakenly placed in the sea or other implausible locations.</li><li><strong>Duplicate labels:</strong> Occasional duplicate place names appearing on the map have been removed for a cleaner and more consistent experience.</li><li><strong>Color differentiation:</strong> We&#x27;re continuing to improve our color assignment algorithms to reduce cases where neighboring states are displayed in very similar colors, making political boundaries easier to distinguish.</li></ul><h3 id="aug-2026-3">Automatic map fixing</h3><p>As Historica has grown, the scale of our data has far exceeded what can realistically be reviewed and corrected by hand. While manual verification was essential during the early stages of the project to validate our methodology and ensure reliable results, it is no longer sufficient for maintaining thousands of historical maps.</p><p>To address this challenge, we&#x27;ve invested significant effort into developing automated tools that continuously verify and improve the quality of our data. The first version of our automated map validation system is now in place, combining mathematical analysis with AI to detect inconsistencies, identify potential errors, and suggest corrections across the entire dataset.</p><p>This marks an important step toward making Historica&#x27;s maps not only more comprehensive but also increasingly accurate as the project continues to grow.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a44c32ce7cb0db26508d9_f63df4f3.png"><figcaption><em>Map of suspicious polygons marked for rechecking with AI</em></figcaption></figure><p>This will allow us to improve the map iteratively with the use of AI. </p><h3 id="aug-2026-4">Historical Events Map</h3><p>One of the most exciting additions currently in development is the <strong>Historical Events Map</strong>. Our dataset already contains around <strong>340,000 events</strong> spanning more than <strong>6,000 years of human history</strong>, including battles, political milestones, epidemics, scientific breakthroughs, technological innovations, cultural achievements, migrations, and much more.</p><p>The goal is to make historical events fully explorable in both space and time, allowing users to discover what happened anywhere in the world during any period in history.</p><p>The interface is still at a very early stage of development, and both its design and functionality will evolve significantly as we continue to expand the dataset and improve the user experience.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a44e711dca355e83d4bb6_38e659cc.png"></figure><p><strong>Data Synchronization</strong></p><p>As part of the ongoing cleanup, updates, and rebuilding of our regional maps, we&#x27;re excited to introduce another major improvement: <strong>data synchronization between regional and state maps</strong>.</p><p>With this enhancement, regional boundaries now closely align with state borders whenever historically appropriate. This creates a cleaner, more consistent visual experience, reduces discrepancies between map layers, and makes the maps easier to read and interpret. The result is a more intuitive and accurate representation of historical geography.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6a7a45160951c49d0aec55e3_deab4647.png"></figure><h3 id="aug-2026-5">Academic data</h3><p>Ensuring the academic quality and reliability of Historica&#x27;s maps remains one of our highest priorities. We&#x27;re currently developing AI-powered tools to parse and analyze historical documents, allowing us to verify existing data and identify inconsistencies more efficiently.</p><p>At the same time, we&#x27;re establishing partnerships with universities, research institutions, and archives to gain access to historical sources and academic collections. Integrating these materials into our workflow will help us continuously improve the accuracy, completeness, and scholarly reliability of our maps, grounding them in an even broader range of primary and secondary historical sources.</p><h3 id="aug-2026-6">Looking Ahead</h3><p>The <strong>August</strong> 2026 update marks another important milestone in Historica&#x27;s development. Beyond visual improvements and bug fixes, we&#x27;re building the foundations for a new generation of historical maps—maps that are more accurate, more comprehensive, and increasingly capable of improving themselves through automation and AI-assisted validation.</p><p>As our datasets continue to grow, so does our ambition. From expanding historical settlements and introducing the Historical Events Map to integrating academic sources and developing automated quality-control systems, every improvement brings us closer to our goal: creating the world&#x27;s most detailed, reliable, and interactive representation of human history.</p><p>This is only the beginning. In the coming months, we&#x27;ll continue refining our maps, expanding our historical coverage, and developing new tools that make exploring the past more intuitive, engaging, and academically grounded. Thank you for following Historica&#x27;s journey—we&#x27;re excited to share what&#x27;s coming next.</p><p>Aside from this, we are working on the new update for our Map Builder that will give users more flexibility and visualization tools aside from just maps. </p>
+      </article>
+      <article class="post" id="mar-2026">
+        <div class="post-meta">March 2026</div>
+        <h2 class="pt">New Technological Updates in Historical Mapping</h2>
+        <p>This update focuses on continued improvements to our mapping and historical data systems, with an emphasis on correcting geographic inaccuracies, better distinguishing political entities, and improving how large-scale historical datasets are processed and maintained.</p><p>We are also steadily advancing the underlying tools that support map generation and simulation stability, especially as the volume and complexity of our historical records continue to grow.<br></p><h3 id="mar-2026-1">Historical Map Improvements</h3><p>Recently, we released our first major update, and we are already preparing the next one, which will be coming soon. In this release, we addressed several key issues and implemented important fixes:</p><p>1. Gaps within polygons appearing in areas with significant mountain ranges or complex terrain within a state (for example, the Alps within the Roman Empire).<br></p><p>2. A better distinction between states and tribal or pre-state geopolitical entities was achieved by compiling a list of features for states and calculating the sums of these features:</p><ol><li>Centralized Authority</li><li>Defined Territory</li><li>System of Laws</li><li>Administrative Structure</li><li>Taxation / Resource Control</li><li>Military Organization</li><li>Social Stratification</li></ol><p>3. First iteration of an automated historical record validation system. As our core dataset continues to expand significantly in both volume and temporal scope, it is no longer feasible to manually review and verify each individual historical entry. To address this issue, we are developing automated and semi-automated mechanisms to detect, filter, and correct inaccurate or inconsistent historical records.</p><h3 id="mar-2026-2">Map Builder: Optimization and Stability Improvements</h3><p>Our ongoing work on builder optimization and stability continues and will remain a long-term focus.<br></p><h3 id="mar-2026-3">New Geo-Features Algorithm</h3><p>We are continuing to develop new ways of incorporating geographic features into our maps. The latest improvement focuses on adjusting geographical distance multipliers to follow a more exponential model, better reflecting the tendency of historical human civilizations to develop in lowland regions (with known exceptions such as the Inca civilization).</p><p>This adjustment aims to produce more realistic state formation patterns, encouraging settlements and states to align more closely with rivers and coastlines.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/69e5936679259225984a72ff_fe3622de.png"></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/69e593683e1cf5d30c175591_5c7570cd.png"><figcaption><em>Before/After</em></figcaption></figure><h3 id="mar-2026-4">Source diversification</h3><p>We’re nearing completion of our base dataset—it has been collected, largely filtered, and cleaned. However, as discussed in our previous articles and during the Cambridge seminar, this dataset is only a framework. </p><p>The real value lies in what we build on top of it. With this groundwork in place, we’re now in a strong position to significantly enhance both the depth and quality of the data moving forward.</p><p>A key step forward is the ability to leverage contextual data, combining coordinates with time periods to streamline data collection. Models will not create so many variants of the same names—it has been and remains a major problem for historical records.</p><p>Next, we will start using a wider range of different models for additional data gathering. During the creation of the base dataset, we were limited to only two models—Herodotus and models from OpenAI. </p><p>This was necessary to ensure a more or less consistent naming convention. Now, we can incorporate other LLMs while maintaining the current context, so all new data will remain aligned with our established naming agreement.</p><p>We will begin by experimenting with Gemini models. Our goal is to improve map precision in the Baltic region by adding new points and collecting associated historical records.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/69e5936525d9e815e91c4624_0d6b215f.png"><figcaption><em>Blue points represent our current dataset, while red points indicate newly added locations. Work in progress.</em></figcaption></figure><p>Once we have tested and optimized the pipeline for these improvements, we will begin improving our maps zone by zone.</p>
+      </article>
+      <article class="post" id="aug-2025">
+        <div class="post-meta">August 2025</div>
+        <h2 class="pt">New Technological Updates in Historical Mapping</h2>
+        <p>This update highlights the latest technological improvements in rendering historical maps: prototyping conflict zone layers, advanced algorithms for precise state name placement, and an early system for parsing textual historical data into geospatial points. </p><p>These developments aim to enhance both the accuracy and clarity of our maps, especially in complex or contested regions.</p><h3 id="aug-2025-1">Prototyping Conflict Zone Layers</h3><p>Before developing comprehensive layers of wars, we began by prototyping a layer focused on conflict zones of the 20th and 21st centuries. </p><p>Unlike open wars, which typically involve active territorial changes, these zones often represent political conflicts without direct military confrontation—making the task considerably more complex.</p><p>We view this as a crucial part of our project, as it allows us to highlight areas on the map where the borders built by our system may hold contested political significance from different perspectives. Examples include the Kosovo political conflict and maritime disputes between Greece and Turkey.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b7e454443b103abffa561a_kosovo.png"><figcaption>Kosovo political conflict and the rough zones of maritime dispute between Greece and Turkey </figcaption></figure><h3 id="aug-2025-2">State Name Rendering</h3><p>Currently, we render state names on the map using HTML and CSS, which leads to several issues such as inconsistent fonts across devices, font scaling problems, and placement errors resulting in either overlapping labels or missing names.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b7e49688f1b9cd1cb41690_screenshot1.png"></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b7e4b8c10b86bd875169bf_screenshot2.png"></figure><p>Using advanced geometric techniques, we can now render text as independent polygons and position it within border polygons at various angles and positions, maximizing both size and readability. </p><p>Developing an efficient algorithm was certainly challenging. Speed is critical, as we need to process a vast number of polygons—for example, when analyzing the 20th century:</p><ul><li>12 months × 100 years = 1,200 maps</li><li>Each map contains ~5,000–6,000 polygons</li></ul><p>While we do not place text on all of them, the number of labeled areas remains substantial. Nevertheless, this approach significantly enhances the clarity and readability of the maps.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b7e4e63b558630cd50bb7e_screenshot3.png"></figure><h3 id="aug-2025-3">Early Development of a Historical Data Parsing System</h3><p>We are currently in the early stages of developing a system that will enable users to parse textual materials and add historical points to the map, facilitating the creation of more accurate and detailed local maps. </p><p>We have developed a pipeline for automatically parsing textual sources, for example, Wikipedia pages, and extracting historical data.</p><p><strong>Wikipedia pages:</strong></p><ol><li><a href="https://en.wikipedia.org/wiki/Michoac%C3%A1n" target="_blank" rel="noopener">Michoacán</a></li><li><a href="https://en.wikipedia.org/wiki/Aztec_Empire" target="_blank" rel="noopener">Aztec Empire</a></li></ol><p>This allows us to place historical events and entities precisely on the map, improving the depth and detail of our visualizations.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b7e5160cc3f20574fd2ff5_Map%20of%20Yucatan%20at%201500%20.png"><figcaption>Map of Yucatan at 1500 </figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/68b81cf8b385558c9eb06525_Improved%20Quality%20of%20the%20Yucatan%20map.jpg"><figcaption>Improved Quality of the Yucatan map</figcaption></figure>
+      </article>
+      <article class="post" id="jun-2025">
+        <div class="post-meta">June 2025</div>
+        <h2 class="pt">New Technological Milestones in Historical Mapping</h2>
+        <p>This article highlights our latest breakthroughs in historical mapping and outlines our roadmap for developing a historical research tool. </p><p>Over the past several weeks, we’ve completed multiple iterations of Historica’s maps, each significantly improving in quality and functionality. </p><p>Discover the map here <a href="https://map.historica.org/" target="_blank" rel="noopener">https://map.historica.org/</a> </p><h3 id="jun-2025-1">Highlights</h3><ol><li>We&#x27;ve begun using more advanced techniques to define shorelines, enhancing the accuracy of both continental and island borders.</li><li>We divided the data gathering process into segments of approximately 20 years each. Combined with a new data format, this approach has improved the consistency of state names across all points of interest.</li><li>Using a new linear algorithm for polygon building instead of the Alpha Shape algorithm allowed us to speed up the building process considerably.</li></ol><p>As a demonstration of our recent progress, we present a series of maps depicting January 1900, showcasing the improved precision and detail of our latest iterations.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6862b56b1963ae019f0c9953_Previous%20iteration.png"><figcaption>Previous iteration</figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6862b5018d71e818d8490a6d_map_77.png"><figcaption>Current iteration</figcaption></figure><p>On the left map, you can easily spot small fragments of one country appearing inside another. This issue was caused by an unstable data gathering algorithm and has since been resolved.</p><p>To appreciate how closely the country shapes on Historica’s map now match real-world maps, you can compare them side-by-side with an existing reference map:</p><p>For comparison, below is the map representing January 1, 1900—illustrating the level of detail and accuracy achieved in our current version.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6862b5e56582f219b5098179_Historica%E2%80%99s%20map.png"><figcaption>Historica’s map</figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6862b623a8992b6e50f1fa32_Part%20of%20stanford%20map.png"><figcaption>Part of Stanford’s World Map 1900 (<a href="https://collections.leventhalmap.org/search/commonwealth:cj82kt54s" target="_blank" rel="noopener">https://collections.leventhalmap.org/search/commonwealth:cj82kt54s</a>)</figcaption></figure><p>Significant work remains to enhance map quality, particularly through the addition of more points of interest, such as towns and cities, and by extending the dataset to encompass a wider historical timeframe.</p><p>Our current plan is to gather data between the years 2024 and 1500 by months, adding new points and building maps for this period. The 20th century was a great playground for our research - primarily because of the sheer amount of different historical events that can be seen on the map and gave us many challenges. </p><p>Two World Wars, splitting of Germany into East and West, and the rise and fall of empires such as the Japanese Empire, Austro-Hungary, and the Soviet Union—these are just a few of the major events that took place over the last 124 years.</p><p>By overcoming the many challenges posed by these events, we are now confident that our project’s methods and algorithms can be applied to much earlier historical periods.</p><h3 id="jun-2025-2">Historica Map Tool</h3><p>Our next primary goal is to create a tool that allows users to dynamically add or remove historical points of interest and rebuild maps accordingly. This could be particularly useful for researchers who want to create maps specific to a certain time (or time period) and geographic zone.</p><p>A researcher focusing on a very specific historical event often possesses more detailed and precise knowledge about the area of interest than our system currently provides. </p><p>Therefore, we aim to offer a tool that enables users to correct inaccuracies or add new information, either manually or by uploading specially formatted data files. This concept is still in development, but we can already showcase a small example of how it will work.</p><p>Below is an example demonstrating how national borders can change by simply adding one point:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6862b6b61e0d979341a1620d_As%20example%20between%20Germany(top%20left)%2C%20Austria-Hungary(bottom)%20and%20Russia(top%20right).png"><figcaption>As example between Germany(top left), Austria-Hungary(bottom) and Russia(top right)</figcaption></figure>
+      </article>
+      <article class="post" id="apr-2025">
+        <div class="post-meta">April 2025</div>
+        <h2 class="pt">New Technological Milestones in Historical Mapping</h2>
+        <p>We stepped out from the previous approach of generating historical maps using Image generation modes due to unreliable and hard-to-control results of models.</p><p>Our previous approach was based on a combination of state-of-the-art maps and historical points to generate ready maps(more precise versions of state-of-the-art maps). But due to different map formats in different sources, problems with verification of sources of these maps and complications with synchronization of historical names, it was decided to step aside from this approach and use part of this solution(historical points) as the basis for a new method.</p><p>After some research and counting of available resources and costs of data gathering, we figured out a new way to build historical maps:</p><p>Our new approach is based on pretty simple logic - human civilisations centered around some significant places for the most time. So what a real historian who builds a map of, for example, Kingdom of Mercia for a chosen year will do? </p><p>This historian will gather data about what places were mentioned as part of Kingdom of Mercia at the chosen year(+/- some years probably) and will place them on a map. Considering geographical details - like rivers, seas, mountains ranges and so on, - some parts of borders can be easily visible. Other parts of borders can be traced by mentions of places that were owned by different states around the chosen one. Most probably that border between two towns with different owners would be somewhere in between of them. </p><p>And after it, if the time and place consist of areas that weren&#x27;t populated or recorded to be populated, real historians will choose an area around the known places that can be effectively ruled by the owner of this place at a given time. Maps of Sumerian states can be good examples of using such areas. </p><p>Our new approach is more determined, based on gathering data about historical places. After it we iterate over every year and extract data from our database to create a subset of points and its name + owner state name. </p><p>After some corrections of owners&#x27; state names, it&#x27;s possible to create maps using our version of nearest neighbour clustering algorithm.</p><h3 id="apr-2025-1">Data gathering</h3><p>Our method of data gathering consists of several vital stages.</p><ol><li>Data basis creation, - creation of list of places with their low-dense history timeline using chatGPT.</li><li>Verification of this basis.</li><li>Use local deepseek and phi4 models to extract data from wikipedia pages and fill/verificate timelines of our places.</li></ol><p>These stages can be repeated to increase precision of our data.</p><p>After our data will be ready, it would be possible to start to use different written sources for adding/verification/correction of our dataset. </p><p>Also we plan to create a system that can verify historical facts by our database. </p><h3 id="apr-2025-2">Point clusterization and alpha shape</h3><p>During map building the system fixes some states’ names errors and group semantically synonymous names together to create usable data. </p><p>Building of actual maps is impossible by standard clusterization algorithms due to specifics of our task. </p><p>Most suitable algorithm of Nearest Neighbour was adapted to our task and now consists of two different types of points and an optimized algorithm for points search and distance measurement. </p><p>Simple example is map of mesopotamia at the year -2000 can be used to see some insights in our system:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6808b115ca81a35de03069cd_image%20267.webp"></figure><p>On the example below base points can be seen(this points will not be on actual map of course):</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6808b39f9184d8c23d739799_img%202.webp"></figure><p>Another example is map expansion that have to be done for more modern maps:</p><p>Map of part of USA and Canada(owned by British Empire at the time) at the year 1900:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6808b42be535fd026bd74f6b_img3.webp"></figure><p>This holes has to be filled on the maps of modern states(after the year ~1800), so we use fast iterative map expansion algorithm:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6808b8e16e045d8049fdaf40_img4.webp"></figure><p>This is a filled map for the same year(1900). Border between the USA and Canada isn’t so straight, but this will change when more data will be collected.</p><h3 id="apr-2025-3">Of course this approach has several problems that we dealt with:</h3><ol><li>Model’s output can range in prescription: for example the city of Prague at several years can be labeled as part of: Holy Roman Empire, Bohemia and Kingdom of Bohemia. Technically all these responses are correct - Kingdom of Bohemia was widely known as Bohemia and was part of Holy Roman Empire. But for our goal - we need to label Prague as a part of the Holy Roman Empire, i.e. as part of a political entity of highest level of authority. <strong>So the responses have to be corrected through some steps of verification during map building, based on the year and semantic distance.</strong></li><li><strong>Clusterization algorithm efficiency - planet Earth is a pretty big place, so it was necessary to optimize our custom algorithm of nearest neighbour clusterization and mapp expansion to make map building realistically fast.  </strong></li><li>Colonial borders, sparse inhabited areas and nomad’s states. The place based system does not work so well with these three cases. Colonial borders were product of metropolys’ politic design and rarely relies upon real owners of places, so it&#x27;s hard to recreate very straight lines of africans colonies for example. Syberia, Sahara Desert, Great Steppe, Greenland and the northern region of Scandinavia and North America together with Australia is another problem. How to determine the exact borders of the Mongol Empire in Syberia? How to map Touaregs territories in the Sahara? <strong>This issue can be solved by iterative map expansion.</strong></li><li>Times of turmoil. Times like WW1 and WW2, fall or Holy Roman Empire, Yugoslavia, Russian Empire or USSR, China yellow or red turban rebellion, Three kingdoms times or any of numerous big historical events is so convoluted that correct maps either cant be created at all, or be hardly readable anyway. We decided to choose different time deltas for data gathering based on different times: 10 years before year 1000BC, 5 year between 1000BC and 500BC, 1 year from 500BC to 1500 and 1 month after.</li></ol><p>Example of current progress: World map for the year 1900.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6808b5159e8bc40f49be2767_img5.webp"></figure><p>We plan to show the first preview of the map in several weeks and improve it iteratively each 2 weeks. As we refine our approach and polishing map building algorithm and data, several next preview will be based on </p><p>This approach can be used to create maps of wars, religion, plagues, population density, languages and even archaeological cultures.</p>
+      </article>
+      <article class="post" id="nov-2024">
+        <div class="post-meta">November 2024</div>
+        <h2 class="pt">A Detailed Look at Our Latest Technological Advancements</h2>
+        <p>After our previous research on bridging textual and spatial data, we have concentrated on fine-tuning our geospatial engine and optimizing our application to handle large-scale historical datasets. Below is an overview of the new improvements and experiments we’ve carried out since our last publication.</p><p>We aim to build an <strong>AI-driven</strong> system that can generate the borders of states and territorial formations. For modern borders, we possess near-comprehensive and highly accurate geolocation data often down to individual border markers. However, when it comes to territories that existed centuries ago, data is far sparser and less structured, typically compiled manually over many years. In our lab, we hypothesized that machine learning (ML) and deep learning (DL) techniques could help us predict these missing historical boundaries and then render them in an interactive mapping application.</p><p>As we first mentioned in our “October 2024” report, our goal is to develop a model that can produce state borders for various historical eras. Initially, we adopted an approach rooted in Support Vector Machines (SVM) to analyze modern borders in tandem with historical data and anticipate shifts over time. Yet, SVM alone did not yield the level of accuracy and scalability we desired. We therefore broadened our scope, exploring a wide variety of methods for creating historically accurate state and territorial boundaries.</p><p>All of our data flows through ETL pipelines in which we <strong>extensively utilize LLMs</strong> to facilitate data cleaning, transformation, and preliminary annotation. This pipeline underpins everything from text-based extraction of historical records to geospatial alignment and final map rendering.</p><h3 id="nov-2024-1">Experiments with Boundary Generation Models</h3><h3 id="nov-2024-2">1. Classical ML Algorithms</h3><h4>1. Support Vector Machines (SVM)</h4><ul><li>We used SVM to predict boundary changes by considering geopolitical conflicts, spatial characteristics, and historical context.</li><li>While it provided initially promising results, its performance on large-scale datasets became a bottleneck, and it struggled to incorporate nuanced temporal relationships effectively.</li></ul><h4>2. K-Nearest Neighbors (KNN)</h4><ul><li>Straightforward to implement and useful for quick prototyping.</li><li>Poor scalability on massive datasets and a tendency to overlook historical patterns when faced with highly variable or incomplete data.</li></ul><h4>3. Random Forest</h4><ul><li>Proved more accurate than SVM and KNN in capturing territory growth or shrinkage across different regions.</li><li>Lacked a built-in mechanism for modeling temporal sequences, making it difficult to reflect gradual shifts or extended historical trends.</li></ul><h3 id="nov-2024-3">2. Deep Learning Approaches</h3><h4>1. LSTM (Long Short-Term Memory Networks)</h4><ul><li>Particularly good at identifying long-range dependencies across decades or centuries, where boundary shifts occur gradually.</li><li>Requires large, well-curated time series data and careful hyperparameter tuning.</li><li>Promising for modeling the evolving nature of borders, although collecting enough high-quality chronological data remains challenging.</li></ul><h4>2. GAN (Generative Adversarial Networks)</h4><ul><li>Capable of “generating” novel boundary lines that align with known historical patterns.</li><li>Prone to hallucinations especially when source data is sparse or contradictory thus needing geographic rules (e.g., mountain ranges, rivers) or historically documented treaties to anchor outputs in reality.</li><li>When combined with heuristic checks, GANs can generate surprisingly coherent historical boundaries.</li></ul><h4>3. CNN and U-Net with Attention Mechanisms</h4><ul><li>Useful for segmenting scanned historical maps and extracting boundary contours.</li><li>Require extensive labeled training data and a robust post-processing step to convert raw segmentation outputs into valid polygons.</li><li>Attention blocks can help focus on crucial segments of the map, but the results often need additional geometric corrections to ensure historically plausible shapes.</li></ul><h3 id="nov-2024-4">3. Autoencoders</h3><ul><li><strong>Coordinate-Based Autoencoders</strong><ul><li>We experimented with encoding and decoding polygon coordinates to reduce dimensionality and filter noise.</li><li>Direct generation of boundaries from autoencoder outputs sometimes produced invalid or self-intersecting geometries.</li><li>Autoencoders remain useful for data compression, but producing fully validated historical borders generally calls for additional algorithms that factor in geography and historical context.</li></ul></li></ul><h3 id="nov-2024-5">4. Combining ML with Geographic Rules</h3><ul><li><strong>Hybrid Approaches</strong><ul><li>We’ve found that blending DL-generated outputs with domain-specific heuristics yields the most promising results.</li><li>For example, a GAN or U-Net might produce initial border candidates, which are then refined based on topographical features, documented historical treaties, or known cultural boundaries.</li><li>This synthesis of machine learning and expert-encoded rules helps avoid “perfectly straight” lines where real historical frontiers would have followed rivers, mountain ranges, or shifting political influences.</li></ul></li></ul><h3 id="nov-2024-6">Challenges and Future Outlook</h3><h4>1. Linguistic Complexity of Historical Names</h4><p>We needed to unify our objects of study to address the variability of country and territorial names throughout different sources. A single state or region may be referred to under entirely different names from the standpoint of machine-driven semantic analysis. While we leveraged RapidFuzz and dictionaries, there are still instances where two distinct countries have very similar names. We plan to incorporate more sophisticated vectorization (e.g., TF-IDF plus context-aware semantics) for cross-verification. Even though this solution will not solve the entire naming challenge, we have decided to expand our “historical dictionary” that tracks shifting city and country names across different eras.</p><h4>2. Accounting for Time Sequences</h4><p>We continue experimenting with LSTM and GAN models for periods spanning centuries. It’s crucial that our model not only captures the “moments of change” but also the gradual transitions in borders.</p><h4>3. Scalability</h4><p>As data volumes grow, we’re developing caching strategies and automatic polygon-recovery methods to maintain high performance without manual fixes.</p><h4>4. Academic Validation and Beta Test</h4><p>We’re preparing a private beta release of our application, inviting historians, researchers, and anyone who can help verify data accuracy and interface usability.We also plan to develop a recommendation system that suggests events and maps based on user interests.</p><h3 id="nov-2024-7">Fine-Tuning Geodata and “Filling the Gaps”</h3><p>One of our biggest challenges has been properly displaying incomplete historical boundaries and handling data “gaps” whether caused by missing records or inaccurate historical outlines. Recently, we introduced an algorithm that helps remove empty spaces on our map layers while preserving continuous border logic. We remain focused on improving our system for generating historical boundaries to enhance the historical accuracy of our outcomes.</p><h3 id="nov-2024-8">Clustered Event Visualization</h3><p>We completely revamped how historical events are displayed on the map. Instead of thousands of points cluttering the interface, we now:</p><ul><li><strong>Group nearby points:</strong> A dynamic clustering mechanism merges events into “buckets.”</li><li><strong>Bounding box filtering:</strong> Loads only the data within the current view, substantially improving clarity and speed.</li><li><strong>Adaptive zoom:</strong> Clusters merge or split depending on the zoom level, allowing for an optimal number of events to display whether you’re looking at a single city or an entire continent.</li></ul><p>These changes provide a more user-friendly interface and a notable performance boost when exploring time periods packed with historical events.</p><h3 id="nov-2024-9">Continued Application Optimization</h3><h4>Versioning of Historical Boundaries</h4><p>Another key step is the introduction of boundary versioning:</p><ul><li><strong>Switching between datasets</strong>: We can now maintain multiple “versions” of the same region or country for different timeframes and different sources.</li><li><strong>New UI</strong>: A simple menu allows users to toggle among available versions, simplifying comparisons between earlier or experimental datasets and new, processed data.</li></ul><p>This versioning feature boosts transparency by letting historians and enthusiasts see exactly how our methods evolve and verify changes in real time.</p><h3 id="nov-2024-10">Current Tasks and Plans</h3><ul><li><strong>Refining Linguistic Unification</strong>: We continue tuning thresholds and rules, especially for historical toponyms where multiple naming variations are common.</li><li><strong>Further Optimizations and UI Improvements</strong>: We aim to expand the system of interactive map layers, incorporating new data types (religion, economy, migration) in addition to political boundaries.</li><li><strong>Deepening the Temporal Model</strong>: We’re advancing LSTM and GAN work while exploring Transformer-like solutions (Temporal Transformers). If sufficient data is available, these can more flexibly predict changes.</li><li><strong>Extending Testing, Metrics, and Potential Historian Feedback Loop</strong>: We look to implement additional metrics, formalize feedback channels with domain experts, and iterate more rapidly.</li></ul><p>Our roadmap aims at a fully optimized, user-friendly platform. The majority of our recent efforts target ensuring the application smoothly handles complex historical data while remaining fast and straightforward to use.</p><h3 id="nov-2024-11">Join the Discussion</h3><p>We hope these updates offer a glimpse of how our technology is evolving behind the scenes. As we continue refining the entire pipeline from data loading to boundary generation we invite historians, geographers, and anyone curious about history to share feedback and test out new features. Stay tuned for news on our next major release. Your input is invaluable, and together we can create an even richer, more engaging tool for historical cartography.</p>
+      </article>
+      <article class="post" id="oct-2024">
+        <div class="post-meta">October 2024</div>
+        <h2 class="pt">From Text to Territory: An AI-Powered Approach to Historical Mapping</h2>
+        <p>Since our last publication, where we delved into the potential of Large Language Models (LLMs) for feature engineering and annotating historical data, the work at the Historica Laboratory has advanced into exciting new territories. We began exploring the possibility of utilizing LLMs not only for textual data but also for geospatial data, aiming to create a more comprehensive and interactive representation of historical changes through visualization. In this report, we present our current progress in these experiments and outline our future direction.</p><p>The intersection of LLMs and geodata opens up fascinating possibilities. By bridging textual and spatial information, we can offer a richer, multidimensional perspective on history. This integration could significantly enhance the way historical data is analyzed and understood, potentially revolutionizing historical studies by providing dynamic visual narratives.</p><h3 id="oct-2024-1">Extending LLM Applications to Geospatial Data</h3><p>Building upon our previous research, we questioned whether LLMs could be effectively employed in constructing historical ontologies and annotating data. We assume that if LLMs excel in these areas, they might also prove invaluable in working with geospatial data. Our goal is to implement an LLM-based ETL (Extract, Transform, Load) pipeline to extract information about historical events from texts and link this data with geographical coordinates. By doing so, we aim to create a rich database of historical-geographical data, enabling us to visualize changes on an interactive map and provide accurate historical context related to these events. This approach not only broadens data analysis capabilities but also offers a deeper understanding of border changes and events across different historical periods.</p><p>Automating the transformation of textual historical accounts into geospatial formats could dramatically reduce manual effort and minimize errors inherent in traditional data processing methods. However, challenges remain in ensuring the accuracy and reliability of the data extracted by LLMs, especially given the complexity and nuance of historical texts.</p><h3 id="oct-2024-2">Experiments with LLM-Based ETL Pipeline for Geodata</h3><p>We initiated experiments with an LLM-based ETL pipeline for geodata using OpenAI GPT-4o-mini. Our objective was to transform textual data into geospatial objects with historical context and then store them in our database. Our geographical database is built on AWS RDS PostgreSQL with the PostGIS extension, allowing efficient handling of geospatial objects and high performance in processing complex geographical queries.</p><p>We observed that textual data could be effectively transformed into geospatial objects via LLMs. However, we encountered several nuances:</p><ul><li><strong>Model Hallucinations</strong>: Although rare, hallucinations still occur. Occasionally, we observed issues with dates; the model might add an extra zero or misinterpret vague dates, recording them as the year zero AD. Therefore, there is a need to develop a separate moderation system</li><li><strong>Parameter Limitations in JSON Responses</strong>: For more precise and complete data extraction using JSON format, it&#x27;s better to limit the number of parameters due to the limited memory of LLMs. Our experiments showed that with fewer parameters specified in the instruction (e.g., 5 parameters), the model extracted more objects (over 10) compared to when more parameters were specified (7–10 parameters), resulting in fewer extracted objects (less than 5).</li><li><strong>Optimal Use of Context Window</strong>: It&#x27;s advisable not to utilize the model&#x27;s context window to its full capacity (the model has a context window of 128K tokens and supports up to 16K output tokens per request). Splitting large texts into chunks around 50% of the model&#x27;s maximum context window improves the accuracy and completeness of the collected information.</li></ul><p>These challenges highlight the need for further refinement of our pipeline and enhancement of methods for verifying and validating the generated data. We plan to integrate additional verification stages to minimize errors and improve the quality of data entering our database. The core of the pipeline involves using LLMs to extract key elements from texts, such as place names, timestamps, and event types, and converting them into a standardized format. We employed a combination of LLM queries and other approaches to achieve preliminary data structuring.</p><p>Addressing these issues is crucial for the robustness of our pipeline. Developing a moderation system to catch and correct hallucinations can significantly improve data reliability. Moreover, optimizing the instructions and context window usage can enhance the model&#x27;s performance, leading to more accurate data extraction.</p><h3 id="oct-2024-3">Experiments with Visual Data and LLM-Based ETL Pipeline</h3><p>To further enhance our model, we experimented with the OpenAI Vision API for analyzing images of historical maps. Our aim was to supplement textual data with visual information—identifying countries, cities, and borders on historical maps. This approach intended to create a more complete representation of state borders and their changes over time.</p><p>The experiment revealed that the model does not always retain all data in memory when analyzing images of historical maps. Consequently, only about half of the information was correctly transformed into a structure suitable for database storage. We faced challenges related to the volume and complexity of the data. The model often missed important details, such as small towns or geographical markers, and struggled to accurately identify borders in complex regions.</p><p>We also used a combination of the Vision API and traditional computer vision methods for image preprocessing (e.g., edge detection and object classification). It turned out that while LLMs perform well in recognizing large objects like countries or major cities, they often overlook details, necessitating additional manual correction and data refinement. We are improving our current solution and exploring new research to apply the latest approaches, aiming to delegate as much work as possible to the model without human intervention, while maintaining data completeness and accuracy.</p><p>These findings suggest that relying solely on LLMs for visual data extraction may not suffice, especially for detailed historical maps. Integrating traditional computer vision techniques can help, but achieving full automation without sacrificing accuracy remains a challenge. We are optimistic that advancements in AI will soon help us to bridge this gap.</p><h3 id="oct-2024-4">Leveraging Open Data for Database Enrichment</h3><p>Recognizing the importance of building a high-quality and reliable database, we began utilizing various open data sources to enrich our geographical database. We developed a set of parsers for automatically retrieving data from open APIs and various web resources, allowing us to expand our collection of historical data. The collected data undergoes a transformation process to conform to our database structure. We use the LLM-based ETL pipeline for data annotation, standardization, and formatting.</p><p>One of the main challenges is ensuring data consistency, as different sources may provide information in varying formats. To address this issue, we developed algorithms for automatic data normalization and used LLMs to resolve conflicts between different versions of data. This data then undergoes validation and transformation stages for integration into our geographical database.Integrating open data sources is a promising strategy to enhance our database&#x27;s richness and accuracy. However, ensuring consistency and resolving inconsistencies between sources require sophisticated normalization techniques and conflict resolution mechanisms. LLMs play a crucial role here, but continuous monitoring and refinement are essential.</p><h3 id="oct-2024-5">Generating Political Borders of States</h3><p>Our goal is to develop a model capable of generating state borders across different historical periods. We initially employed an approach based on Support Vector Machines (SVM) to analyze current borders in conjunction with historical data and predict their changes.</p><p>However, beyond SVM, we are also considering and testing other approaches to find the optimal solution for our task.</p><h3 id="oct-2024-6">Approaches We Are Using and Considering:</h3><ol><li><strong>Support Vector Machines (SVM)</strong>: This method allows us to classify and predict border changes based on features such as historical events, geographical markers, and timestamps. SVM performs well when high accuracy is required, but its performance may decline with large datasets and complex dependencies.</li><li><strong>K-Nearest Neighbors (KNN)</strong>: We considered using KNN for predicting border changes. This method is based on finding the nearest neighbors and their characteristics for prediction. KNN is simple to implement but suffers from poor scalability with large data volumes and low accuracy in complex dependencies.</li><li><strong>Recurrent Neural Networks (LSTM)</strong>: LSTM networks can be used to model the temporal dynamics of border changes. This approach allows us to consider the sequence of events and predict border changes based on time series data. LSTM can capture long-term dependencies, making it attractive for our task. However, training complexity and high data requirements may be limiting factors.</li><li><strong>Generative Adversarial Networks (GANs)</strong>: We are exploring the use of GANs to generate new borders based on historical data. GANs consist of two neural networks—a generator and a discriminator—that operate in a competitive environment. The generator creates new borders, while the discriminator assesses their realism. GANs can potentially generate realistic borders but require large amounts of training data and may face stability issues during training.</li><li><strong>Geographical Rules and Heuristic Methods</strong>: Instead of relying solely on machine learning, we are also considering geographical rules and heuristics for adjusting generated borders. For example, accounting for natural boundaries like rivers and mountains, as well as historically established borders, helps make the model more realistic and closer to actual historical data.</li></ol><h3 id="oct-2024-7">Current Progress:</h3><p>We are actively testing these approaches and their combinations to determine which method best suits modeling historical border changes. Model training is conducted with hyperparameter optimization and the use of regularization methods to prevent overfitting and enhance the models&#x27; generalization capabilities. Finding the optimal approach for modeling historical border changes is complex. Each method has its advantages and limitations. Combining machine learning with domain-specific knowledge (e.g., geographical rules) may lead us to the best results. Ongoing experimentation and validation against historical records are essential to refine our models.</p><h3 id="oct-2024-8">Developing an Interactive Application</h3><p>We are excited to announce that we have begun developing an interactive web application that brings together all the results of our experiments. We are working on an application that will allow users to explore historical data through an interactive map in a user-friendly interface. Our goal is to create a platform for academic historians and history enthusiasts alike, enabling them to study history in a new format. We aim to consolidate various historical data into a comprehensive historical tapestry, with artificial intelligence and its facets being the main drivers of our product.</p><p>The interactive map is the central element, displaying changes in state borders over time. Users can select time periods, explore different regions, and access information about key events. Our application will also feature elements that allow users to filter events by categories such as wars, revolutions, or cultural achievements, and trace how these events influenced territorial changes. Moreover, we plan to use AI not only for data analysis and processing but also to address user queries through specific components of our application, enabling users to gain a complete understanding of events and their significance.</p><p>The application is still under development, and we are actively working on integrating all components—the graph database and a Retrieval-Augmented Generation (RAG) system based on this data, the geodata database, and border generation models. We are also developing a recommendation system that will analyze user interactions with the application and offer personalized materials for exploration.</p><p>The development of this application represents a significant step toward making historical data accessible and engaging. By leveraging AI and interactive visualization, we can transform the way history is studied and appreciated. The potential for educational impact is immense, and we are enthusiastic about the possibilities this platform offers for both researchers and the general public.</p><h3 id="oct-2024-9">Conclusion</h3><p>Our journey into integrating LLMs and AI technologies with historical and geospatial data has been both challenging and rewarding. We have made significant strides in automating the extraction and transformation of historical texts into structured geospatial formats, despite encountering issues like model hallucinations and data complexity. Our experiments with visual data highlighted the limitations of current models but also pointed us toward promising avenues for improvement.</p><p>By leveraging open data sources and exploring various machine learning approaches for generating historical borders, we are building a robust foundation for our interactive application. This platform aims to revolutionize the study of history by providing an immersive, AI-driven experience that combines rich data visualization with personalized exploration.</p><p>Looking forward, we recognize that there is still much work to be done. Enhancing model accuracy, ensuring data consistency, and fully automating our pipelines without compromising data quality are ongoing challenges. However, we are optimistic that with continued research, experimentation, and the integration of the latest technological advancements, we can overcome these obstacles.</p><p>If you want to be the first one who will test our application, subscribe to our news! We also invite history enthusiasts to discuss your thoughts and enhance our product. Together, we can push the boundaries of how technology and history intersect, creating tools and platforms that enrich our understanding of the past.</p>
+      </article>
+      <article class="post" id="jul-2024">
+        <div class="post-meta">July 2024<span>Roman Chepenko</span></div>
+        <h2 class="pt">From Text to Ontology: Developing an ETL Pipeline and Graph Database for Historical Data with LLMs</h2>
+        <p>In the realm of modern technology and artificial intelligence (AI), significant progress has been made in applying various models to data, particularly historical data. This article discusses our novel developments and how we utilize different LLM models to study historical data.</p><p>In a previous publication, we explored the potential of various LLMs for feature engineering of historical data. We selected a specific set of texts and transformed historical text into JSON objects with defined fields. The paper &quot;The Semantics of History&quot; by the University of Barcelona formulates an approach to annotating and storing data for analyzing textual data from different fields of study. More details can be found here: <a href="https://www.historica.org/technology#may-2024-roman-chepenko-using-large-language-models-for-feature-engineering-and-annotating-historical-data" target="_blank" rel="noopener">https://www.historica.org/technology#may-2024-roman-chepenko-using-large-language-models-for-feature-engineering-and-annotating-historical-data</a></p><p>At Historica Technology Lab, we developed an innovative ETL (Extract, Transform, Load) pipeline for loading data into an &quot;Ontology.&quot; This data pipeline transforms historical texts into structured data suitable for database storage. As part of our research, we aimed to create a prototype of a &quot;historical ontology,&quot; a knowledge repository of human history. This article describes our approach to creating this pipeline, the results achieved, and potential application areas.</p><h3 id="jul-2024-1">Methodology</h3><h4>ETL Pipeline</h4><p>Our ETL pipeline is designed to extract data from historical texts, transform it, and load it into a database. The ontology was built using Amazon Neptune to ensure efficient storage and access to these data. The pipeline consists of several stages:</p><ol><li><strong>Data Extraction (Extract):</strong> This stage involves analyzing historical texts using a specialized large language model (LLM). The primary goal is to identify key entities and relationships such as geographical locations, dates, archaeological evidence, participants in specific events, etc.</li><li><strong>Data Transformation (Transform): </strong>The extracted data is formatted into a JSON structure that includes three main categories:<ul><li><strong>UT (Unit of Topography)</strong>: Describes events tied to specific places and times.</li><li><strong>US (Unit of Stratigraphy)</strong>: Describes material evidence of past events.</li><li><strong>AC (Actors)</strong>: Describes individuals or organizations associated with the events.</li></ul></li><li><strong>Data Loading (Load)</strong>: The transformed data is loaded into the Amazon Neptune database. A custom script creates vertices and edges in the graph database, linking entities and their attributes. The database architecture was designed based on the approach formulated by the authors from the University of Barcelona.</li></ol><h4>Justification for Choosing a Graph Database</h4><p>The decision to use a graph database (in our case - Amazon Neptune) was driven by several key factors:</p><ol><li><strong>Flexibility in Data Modeling</strong>: Graph databases like Amazon Neptune allow for modeling complex relationships between entities. This is crucial for historical data, where events, individuals, and artifacts can be connected in many different ways.</li><li><strong>Scalability</strong>: Amazon Neptune provides high scalability, allowing for efficient processing and storage of large data volumes. This is critical for historical research, where data volumes can be substantial.</li><li><strong>Query Performance</strong>: Graph databases offer high performance for complex queries, making them ideal for analytical tasks and uncovering hidden relationships in the data.</li></ol><h3 id="jul-2024-2">Ontology: Working with the Database</h3><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66a38d2ddc5aef30f4128626_1.webp"></figure><p>Our pipeline allowed us to populate our database with historical data according to the planned structure. After thorough testing and data quality checks, we developed our prototype &quot;historical ontology.&quot;</p><p>For working with the database, we use an application based on a large language model (LLM) that enables text queries to the Neptune database. The application integrates with the OpenAI model to generate responses based on the data stored in the database. For implementing the LLM application, we used the langchain library and the RAG approach to LLM utilization.</p><h4>Key Components of the Application</h4><ol><li><strong>Database Connection</strong>: The application establishes a connection to Amazon Neptune using a specialized driver for graph queries.</li><li><strong>Query Formation</strong>: Queries to the database are formed in natural language and passed through the LLM, which translates them into corresponding database queries. This allows users to interact with the database without knowing specialized query languages like Gremlin or Cypher.</li><li><strong>Result Processing</strong>: The query results are processed and presented to the user in an easy-to-read format, allowing them to obtain the necessary information without needing to interpret raw data.</li></ol><h3 id="jul-2024-3">Results</h3><p>Our approach demonstrated high efficiency in working with historical data. For example, during testing, when querying the database for information using text queries, we were able to quickly retrieve answers to any questions contained in the database.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66a38ddd66537bf744ea5364_2.webp"></figure><h3 id="jul-2024-4">Discussion</h3><p>Using large language models automates the data extraction process, significantly increasing its accuracy and speed. The Amazon Neptune database, based on a graph model, offers flexibility in data representation and relationships, as well as ease of scaling with increased data volumes. Integration with the OpenAI model allows for complex natural language queries, simplifying data access for end users. This is particularly useful for researchers and historians who do not need to learn specialized query languages. Graph databases provide high performance for complex queries, making them ideal for analytical tasks and uncovering hidden relationships in the data.</p><p>However, challenges exist. The accuracy of extracted data heavily depends on the quality and structure of the source texts. Poorly structured or low-quality texts can lead to errors in data extraction. Processing large data volumes may require optimizing the ETL pipeline&#x27;s performance and database queries. Security aspects are also crucial when working with historical data, especially if it includes personal or confidential information.</p><h3 id="jul-2024-5">Conclusion</h3><p>The development of the ETL pipeline and its integration with the &quot;Historical Ontology&quot; opens new possibilities for analyzing and interpreting historical data. Our solution not only automates the extraction and structuring of information but also provides convenient tools for working with data through text queries. This makes historical research more accessible and efficient, contributing to new discoveries and a better understanding of the past.</p><p>In the future, we plan to expand our ontology to other regions and historical periods and improve our LLM-based solutions to enhance data extraction accuracy. We are confident that these technologies will find broad applications in digital humanities and other related fields.</p><p><em>15 July</em></p>
+      </article>
+      <article class="post" id="may-2024">
+        <div class="post-meta">May 2024<span>Roman Chepenko</span></div>
+        <h2 class="pt">Using Large Language Models for Feature Engineering and Annotating Historical Data</h2>
+        <h3 id="may-2024-1">Introduction</h3><p>The development of large language models (LLMs) offers significant opportunities for automating the analysis of vast datasets for various purposes. At Historica, our research laboratory, we have delved into the field of feature engineering using LLMs to explore their potential in historical data annotation.</p><p>Modern AI technologies are opening new horizons for analyzing historical data. In paper &quot;The Semantics of History&quot; by the University of Barcelona, the authors formulated the approach of annotating and storing data for analyzing textual data from different fields of study. The primary goal of our experiment is to test the hypothesis that LLMs can be effectively utilized for feature engineering of historical data based on suggested approach.</p><h3 id="may-2024-2">Review of the University of Barcelona's Study</h3><ul><li><strong>Unit of Topography (UT)</strong>: Evidence of an action or situation located in space and time, regardless of the specificity of the information source and its attributes. Each UT has a specific location and date, which can be expressed as a UTM coordinate or an administrative delimitation that might have changed over time.</li><li><strong>Unit of Stratigraphy (US)</strong>: Material evidence of a past action, representing an archaeological aspect of the cycle of time. Essential attributes of these units include graphic and cartographic representations.</li><li><strong>Actor</strong>: An individual or corporate entity involved in an action identified as a UT, with attributes like name, gender, religion, citizenship, date of birth and death, etc. Multiple individuals gathered for a specific period with a particular purpose can act as corporate actors</li></ul><h3 id="may-2024-3">Automatic Annotation of Historical Data</h3><p>Automatic annotation is a crucial step in the analysis of any textual data, especially for historical data, where the accuracy of annotations is critical. Traditional methods include manual annotation, which is time-consuming and labor-intensive. Besides manual labor, alternative approaches for annotating historical textual data include spaCy, NLTK, TextBlob, and StanfordNLP. With advancements in the field of ML/NLP transformers, modern technologies like LLMs enable automation of this process, significantly speeding up and simplifying the work with large datasets.</p><h3 id="may-2024-4">Capabilities of LLMs for Automatic Annotation</h3><p>LLMs offer powerful tools for processing and analyzing textual data. They can generate annotations, classify texts, and identify hidden connections in the data. LLMs are also suitable for feature engineering. One of the critical questions at this stage is choosing between open-source models and proprietary models (APIs from OpenAI, Google, etc.).</p><p>When selecting tools for data analysis, it is essential to consider various aspects such as accessibility, cost, and flexibility. Open-source solutions provide a high level of flexibility and customization for specific tasks. Proprietary solutions, on the other hand, may offer more stable and ready-to-use tools but are often limited in customization and require significant resources.</p><h3 id="may-2024-5">Experiment with LLMs</h3><p>For our experiment, we aimed to compare several models from OpenAI and selected a few open-source models for a comprehensive evaluation. The criteria for selection included text generation quality, speed, and customization capability. We relied on the LLM Arena on Hugging Face to guide our choice of models.</p><h3 id="may-2024-6">Data Collection for the Experiment</h3><p>Data for the experiment were gathered from open historical sources. We randomly selected texts related to Estonia stored on Wikipedia. The data were standardized, resulting in five texts of varying lengths. Three texts had token counts (the smallest meaningful unit for LLMs) not exceeding 400, while the remaining two texts consisted of 2955 and 12488 tokens.</p><h3 id="may-2024-7">Overview of the Experiment</h3><p>The experiment involved annotating historical texts using the selected models. The primary task was to verify the hypothesis derived from the University of Barcelona&#x27;s article. An example task included analyzing historical text using the following prompt:</p><p><code>“As a specialized NLP model, your task is to process historical text data for ontology-based storage. Your task is to analyze the historical text below and extract important information relevant to the ontology database. Specifically, identify entities and relationships based on the following categories:</code></p><p><code>- UT (Unit of Topography): The evidence of an action or situation that can be located in space and time. It should include both a location and a date.</code></p><p><code>- US (Unit of Stratigraphy): The material evidence of a past action, typically archaeological in nature. Graphic and cartographic representations are key attributes.</code></p><p><code>- AC (Actor): Individuals or organizations involved in an action linked to a UT. Attributes include name, gender, citizenship, and other personal details.</code></p><p><code>Provide the extracted data in JSON format with the following structure:</code></p><p><code>{</code></p><p><code>    &quot;UT&quot;: [</code></p><p><code>        {</code></p><p><code>            &quot;location&quot;: &quot;&lt;location&gt;&quot;,</code></p><p><code>            &quot;date&quot;: &quot;&lt;date&gt;&quot;,</code></p><p><code>            &quot;attributes&quot;: [&quot;&lt;additional attributes&gt;&quot;]</code></p><p><code>        },</code></p><p><code>        ...</code></p><p><code>    ],</code></p><p><code>    &quot;US&quot;: [</code></p><p><code>        {</code></p><p><code>            &quot;evidence&quot;: &quot;&lt;description&gt;&quot;,</code></p><p><code>            &quot;attributes&quot;: [&quot;&lt;additional attributes&gt;&quot;]</code></p><p><code>        },</code></p><p><code>        ...</code></p><p><code>    ],</code></p><p><code>    &quot;AC&quot;: [</code></p><p><code>        {</code></p><p><code>            &quot;name&quot;: &quot;&lt;name&gt;&quot;,</code></p><p><code>            &quot;attributes&quot;: [&quot;&lt;additional attributes&gt;&quot;]</code></p><p><code>        },</code></p><p><code>        ...</code></p><p><code>    ]</code></p><p><code>}</code></p><p><code>Text: {text}</code></p><h3 id="may-2024-8">Comparative Analysis of Models</h3><p>We have embarked on an exploration of feature engineering using LLMs, particularly focusing on the automatic annotation of historical data. This report provides a comprehensive evaluation of several LLMs, assessing their performance based on multiple criteria:</p><ul><li>Аccuracy and completeness,</li><li>Сonsistency and relevance,</li><li>Latency and cost-effectiveness,</li><li>Absence of hallucinations</li><li>Subjective evaluation of model output.</li></ul><p>Our goal is to determine the most effective models for historical data annotation and to provide insights into their practical applications.</p><h3 id="may-2024-9">Model Performance Summary</h3><h4>GPT-3.5-turbo-instruct</h4><p>GPT-3.5-turbo-instruct demonstrated high efficiency and consistent results across all analysis categories. With high accuracy, consistency, completeness, and relevance, the model only failed to meet the requirements once, indicating its reliability and capability to produce high-quality annotations. Its moderate latency and high cost-effectiveness further highlight its suitability for extensive historical data annotation tasks. The model also exhibited excellent performance in avoiding hallucinations, ensuring the integrity of the generated annotations.</p><h4>Llama-codellama-7b-instruct</h4><p>This variant proved to be the weakest in our set, consistently showing below-average results compared to other models. With low accuracy, consistency, completeness, and relevance, it struggled to meet the necessary standards. Despite its high latency and moderate cost-effectiveness, its persistent low performance makes it less suitable for automatic historical data annotation tasks. Additionally, the model often produced hallucinations, further reducing its reliability.</p><h4>Llama-3-8b-instruct</h4><p>The model exhibited variable performance depending on the task, demonstrating moderate accuracy, consistency, completeness, and relevance. In some cases, it significantly outperformed other models, showing potential for specific types of tasks. However, its moderate latency and high cost-effectiveness are offset by its inconsistent performance, making it less reliable for general application. The model performed moderately in avoiding hallucinations, indicating some potential for improvement.</p><h4>Mistral-7b-instruct</h4><p>While this model occasionally delivered good results, it was unstable and did not always meet evaluation criteria. It showed moderate accuracy, completeness, and relevance but low consistency. Its high latency and moderate cost-effectiveness reduce its overall effectiveness for automatic annotation, particularly where consistency is critical. The model&#x27;s moderate performance in avoiding hallucinations indicates a need for further refinement.</p><h4>Mixtral-8x7B-Instruct-v0.1</h4><p>This model operates relatively quickly and maintains the data structure in its outputs, demonstrating moderate accuracy, consistency, and relevance. However, its responses are sometimes superficial, resulting in low completeness. The model&#x27;s high latency and low cost-effectiveness further impact its overall performance, making it less suitable for comprehensive historical data annotation. Its moderate ability to avoid hallucinations is insufficient to compensate for its other weaknesses.</p><h4>Mixtral-8x7b-instruct-gptq</h4><p>The model demonstrates good adherence to annotation structure and effective memory utilization for attribute filling, showing high accuracy, consistency, and relevance. However, its responses are not always comprehensive, which limits its completeness. With moderate latency and high cost-effectiveness, this model excels in maintaining high accuracy and consistency while effectively avoiding hallucinations.</p><h4>Phi-3-medium-128k-instruct</h4><p>This model consistently delivers good results, with high accuracy, consistency, completeness, and relevance. Although it is not the fastest, its low latency and large context window allow it to handle complex tasks effectively. Its moderate cost-effectiveness is balanced by its ability to maintain high performance in avoiding hallucinations, making it a good option for similar research.</p><h4>Groq-llama3-70b</h4><p>The model provides good and fast responses, showing high accuracy, consistency, completeness, and relevance. Its low latency and high cost-effectiveness make it one of the better options for similar tasks. Additionally, its high performance in avoiding hallucinations ensures the reliability of its outputs.</p><h4>GPT-4o</h4><p>This model offers very fast and high-quality responses, with a large context window, demonstrating high accuracy, consistency, completeness, and relevance. Its very low latency and high performance in avoiding hallucinations make it an excellent choice for tasks involving automatic annotation of historical data, especially where speed and accuracy are paramount. While its cost-effectiveness is moderate, the overall benefits significantly outweigh this factor.</p><h4>Summary</h4><p>In summary, the analysis highlights GPT-4o and GPT-3.5-turbo-instruct as the most effective models for historical data annotation, offering an optimal balance of speed, accuracy, and reliability. Llama-3 and Phi-3 also demonstrate strong performance and are reliable choices. The remaining models, although showing potential in specific areas, require further refinement to meet the high standards necessary for comprehensive and dependable historical data annotation.</p><p>Our experiment also revealed several pitfalls in comparing models, one of the most significant being the limitations of context windows. Only two models were able to fully process the text containing 12,488 tokens. For the other models, it was necessary to segment the text into smaller parts to fit within their context window limits.</p><p>This issue raises a critical debate: Is it more effective to generate multiple responses from a model for different parts of a single text and then integrate these responses into a cohesive final answer (a process that demands additional computational and integration resources)? Or is it preferable to obtain a single, comprehensive response from a model capable of analyzing the entire text in one go, despite the risk of potentially omitting some information?</p><p>This trade-off between resource allocation and the risk of data loss requires further investigation to identify the optimal strategy for large-scale historical data annotation tasks. Such exploration will be crucial in determining whether the consolidation of multiple outputs or the use of models with larger context windows better serves the goals of accuracy and efficiency in historical data processing.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66570c58c601406429af3add_image%20(2).png"></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66570c8f39ca4c416d3df403_image%20(1).png"></figure><h3 id="may-2024-10">Conclusions</h3><p>The use of LLMs for historical data annotation is a promising direction, capable of significantly accelerating and improving the quality of analysis. Our research has confirmed the hypothesis that LLMs can be effectively utilized for feature engineering of historical data, based on the annotation data format formulated in the results of the University of Barcelona&#x27;s article. Modern models provide researchers with powerful tools for automating the annotation and processing of textual data, ensuring high accuracy, consistency, and completeness of results. The choice of a specific model depends on priorities such as accuracy, speed, cost-effectiveness, and reliability.</p><p>The integration of advanced AI technologies into historical analysis opens new pathways for interdisciplinary research, fostering more accurate and efficient methods of data processing and interpretation.</p><p>In the future, our laboratory plans to experiment with the use of LLM agents for the automatic population of historical ontology, further expanding the capabilities and applications of these advanced models in the field of digital humanities.</p><p>For further inquiries or detailed information on our findings, please feel free to contact us.</p><h3 id="may-2024-11">References</h3><ul><li>University of Barcelona. The Semantics of History. <a href="https://www.ijimai.org/journal/sites/default/files/2021-02/ijimai_6_5_5_0.pdf" target="_blank" rel="noopener">Read</a></li><li>HuggingFace LLM Arena. <a href="https://huggingface.co/spaces/lmsys/chatbot-arena-leaderboard" target="_blank" rel="noopener">Read</a></li></ul>
+      </article>
+      <article class="post" id="apr-2023">
+        <div class="post-meta">April 2023<span>Anadea</span></div>
+        <h2 class="pt">How we use the Perceptual similarity metric (LPIPS)</h2>
+        <p>In the ongoing series of experiments surrounding the generation of historical maps, this article introduces a crucial tool for evaluating the fidelity of generated images: the Perceptual Similarity Metric, or LPIPS. Rather than relying on mere pixel-by-pixel comparisons, LPIPS leverages the power of neural networks to provide a more nuanced understanding of image similarity.</p><p>This document describes how similarity between generated and original images can be evaluated with a perceptual similarity metric (LPIPS), and how we can use it to compare “quality” of generated images during training.</p><h3 id="apr-2023-1">Reminder about data</h3><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665848494eeebaab4f362fe6_64d62704389a14cd393dd5cd_1400_original_12740.webp"><figcaption><em>A map of Europe in a year 1400.</em></figcaption></figure><h3 id="apr-2023-2">Metric description</h3><p>LPIPS is a metric that compares similarity between two images.</p><p>Instead of comparing two images by pixels, it uses features that can be extracted from a pre-trained neural network - meaning, we feed a network an image, and get some information from hidden layers of the network as an output.</p><p>Perceptual image similarity metric has two properties:</p><ul><li>It is large when human observes large difference between images</li><li>It is small when observers consider images similar</li></ul><p>We used <a href="https://github.com/richzhang/PerceptualSimilarity" target="_blank" rel="noopener">this library</a> to compare LPIPS between our images. To evaluate generation results we resized generated and original images to 1080x1080 (original images were cropped, generated images were downscaled to 3072x3072). Additionally, we compared LPIPS values for the same images downsized to 512x512.</p><h3 id="apr-2023-3">How LPIPS can be used?</h3><ul><li>Validation metric during training (to check if generation improved?)</li><li>Comparing different models with one another</li><li>Selecting best frame from multiple generated samples</li><li>Selecting best model version after training</li><li>Having multiple maps of the same style but in different periods, LPIPS can answer which map is “the closest in time” to some 3rd map - due to a general rule that the more years between the two maps - the more border changes there are on a map. This way, LPIPS can be used to cluster maps by period.</li><li>Identify specific years or periods where generated images are of lower quality - and work on parts of the dataset related to it.</li></ul><p>Let’s say we have an original image of a map of Europe in the year 1400.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665848494eeebaab4f362fe6_64d62704389a14cd393dd5cd_1400_original_12740.webp"></figure><p>We want to compare it with a generated image</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665849dacfd321bd2441e3aa_64da1c16141898fa4bd78676_ref-3-3.webp"></figure><p>LPIPS(original_1400, generated_1400) = <strong>0.13760228</strong></p><p>LPIPS(original_1400, generated_1400) = <strong>0.13760228</strong></p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66584a1832dd2dc0395a57c0_64da1c5c62786b295da3fee4_ref-3-4.webp"></figure><p>LPIPS(original_1400, generated_1600) =<strong> 0.4240757</strong></p><p>LPIPS(original_1400, generated_1600) =<strong> 0.4240757</strong></p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66584a48c3ea8b248649fe33_64da1cb05f68f3b691b5ec6f_ref-3-5.webp"></figure><p>LPIPS(original_1400, generated_1500) = <strong>0.3257943</strong></p><h3 id="apr-2023-4">Comparing LPIPS for similar images</h3><p>LPIPS differences are smaller if generated images are very similar.</p><p>For instance, let’s compare original image for a year 1400 and three generated images for this year</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66584a7c358020319dfd9400_64da1e9862786b295da662cb_ref-3gr%20(1).webp"><figcaption><em>LPIPS equals to 0.14 (left), 0.17(center) and 0.15 (right</em>)</figcaption></figure><p>Image with higher LPIPS in the center has different colors for two countries in the middle of a map (Lithuania and Moldova). While comparing all three images, we can see that only some parts of the map are visually different. After taking a closer look,  you may notice that only Ottoman and Polish-Lithuanian borders are different, and on other parts of the map only few artifacts are different. </p><h3 id="apr-2023-5">Relation of age differences between maps</h3><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66584b04c39751bba279c8c2_64da25732d1708f586ba7524_Group%20427322263.webp"><figcaption><em>Table values are MeanLPIPS between original image and 10 generated images</em></figcaption></figure><p>*note that years 950 &amp; 1800 were not present in a training data, generated images are purely fictional</p><p>It may be observed that the bigger the age gap between maps, the bigger LPIPS becomes</p><h3 id="apr-2023-6">A note on resolution</h3><p>We compared LPIPS on resolution 512x512</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66584aedf6882c6138b36ba7_64da265cb06e45f54be602bb_table-2.webp"></figure><p>Comparing results between two tables (1080 x 1080 vs 512x512 resolution), it may be seen that when LPIPS@1080 is larger (i.e., 0.45), LPIPS@512 becomes roughly the same or slightly smaller (roughly -3% difference). </p><p>However, smaller LPIPS@1080 values (i.e., 0.15) leads to a bigger difference with LPIPS@512 (~25% difference). This implies that we should upscale our images to detect smaller differences on the map.</p><h3 id="apr-2023-7">Conclusions</h3><p>LPIPS widely extends our capabilities to understand generated maps quality.</p><p>It can be used in validation, selecting the best generated image and evaluation of model predictive power in general.</p><p>Moreover, LPIPS approach can be extended, and be potentially used to compare original and generated maps and show regions where model makes mistakes.</p>
+      </article>
+      <article class="post" id="feb-2023">
+        <div class="post-meta">February 2023<span>Anadea</span></div>
+        <h2 class="pt">Experiments on Generating Historical Maps Using the StableDiffusion Model on Real Data</h2>
+        <p>In the evolving realm of digital cartography, the role of advanced models in generating detailed and accurate historical maps has become paramount. This article delves into the recent experiments conducted with the StableDiffusion model, focusing on its application to real-world maps. We explore the challenges and nuances of training this model using a diverse dataset comprising maps and historical texts.</p><h3 id="feb-2023-1">Training StableDiffusion model on real maps</h3><p>Second part of our work was dedicated to building a foundation model for various maps and texts. Our plan was to fine-tune Stable Diffusion on a large dataset of pairs of maps and historical texts relevant to them.</p><p>As for the data, we decided to proceed with <a href="https://github.com/google-research-datasets/wit" target="_blank" rel="noopener">WiT dataset</a>, as it already includes both texts and maps of high quality - and is a great tool for building a foundation model. WiT consists of <a href="https://github.com/google-research-datasets/wit/blob/main/DATA.md" target="_blank" rel="noopener">images and related text fields</a> - we used  a combination of page title, abstract and image caption as a text illustrating a map together with a map itself. To train our model only with relevant information we built two supplementary models, one for filtering images, and another one for texts. We worked with an `en`-only subset of WiT (5.4 mln entries).</p><p>We trained Stable Diffusion 2.1 on this data to see what it would generate from free-form historical textual description. Despite the fact that training took only 100k steps (single GPU, 5 days of training), it achieved significant results in generating maps from historical data.</p><ul><li>Ability of the model to generate maps from prompt</li><li>Map quality - lack of artifacts, map details, etc.</li><li>Ability to understand time period and region described in prompts</li></ul><p>Ability to understand time period and region described in prompts</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585af3dc17f0faa593bb1f_64db2eeb6554279bde36f88c_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%209.webp"><figcaption><em>When Wallace was growing up, King Alexander III ruled Scotland. His reign had seen a period of peace and economic stability. On 19 March 1286, however, Alexander died after falling from his horse.[18][19] The heir to the throne was Alexander\&#x27;s granddaughter, Margaret, Maid of Norway. As she was still a child and in Norway, the Scottish lords set up a government of guardians. Margaret fell ill on the voyage to Scotland and died in Orkney in late September 1290.[20] The lack of a clear heir led to a period known as the &quot;Great Cause&quot;, with a total of thirteen contenders laying claim to the throne…</em></figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585b1f6869eb876885da77_64db2fc1bf49c009ff266063_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2010.webp"><figcaption><em>With supply difficulties hampering both sides, neither the Japanese nor the combined Ming and Joseon forces were able to mount a successful offensive or gain any additional territory, resulting in a military stalemate in the areas between Hanseong and Kaesong. The war continued in this manner for five years, and was followed by a brief interlude between 1596 and 1597 during which Japan and the</em></figcaption></figure><p>As you can see, the model trained on our data is able to identify historical region where events take place and draw its map. The prompt used for inference was not in the training dataset (and is of a different format).Maps are very diverse.</p><p>Let’s take a look at some more examples:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585b826eeb6d3a5054aab6_64db306ddbf7bd487d0afa6e_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2011.webp"><figcaption><em>El Cid fought against the Moorish stronghold of Zaragoza, making its emir al-Muqtadir a vassal of Sancho. In the spring of 1063, El Cid fought in the Battle of Graus, where Ferdinand\&#x27;s half-brother, Ramiro I of Aragon, was laying siege to the Moorish town of Graus, which was fought on Zaragozan lands in the valley of the river Cinca. Al-Muqtadir, accompanied by Castilian troops including El Cid, fought against the Aragonese.</em></figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585bafbf21b7eff011f945_64db30968dd02f394be7d08b_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2012.webp"><figcaption><em>The sons of Hacı I Giray contended against each other to succeed him. The Ottomans intervened and installed one of the sons, Meñli I Giray, on the throne. Menli I Giray, took the imperial title &quot;Sovereign of Two Continents and Khan of Khans of Two Seas.</em></figcaption></figure><p>Despite the fact that the maps in this variation do not suffice goals of the project, one may argue that increasing dataset scale, applying better filters and using more tricks during preprocessing step combined with much longer pre-train will give accurate results of desired quality. Note that this version of the model was trained with less than 0.001% compute used during the training process of a proper StableDiffusion.</p><p>Additionally, we’d like to demonstrate how the quality of generated maps improves with longer training. Results after 40000 training steps are to the left, results after 100000 training steps are to the right</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585be3e8b315bf910bf3d0_64db317c6554279bde3abf76_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2013.webp"><figcaption><em>Constantine III (died 411) was a common Roman soldier who was declared emperor in Roman Britain in 407.  He moved to Gaul (modern France), taking all of the mobile troops from Britain, with their commander Gerontius, to confront bands of Germanic invaders who had crossed the Rhine the previous winter. With a mixture of fighting and diplomacy Constantine stabilized the situation and established control over Gaul and Hispania (modern Spain and Portugal), establishing his capital at Arles</em></figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585c0fd203f68c2a9a9eaa_64db31fbdbf7bd487d0d6e66_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2014.webp"><figcaption><em>The sons of Hacı I Giray contended against each other to succeed him. The Ottomans intervened and installed one of the sons, Meñli I Giray, on the throne. Menli I Giray, took the imperial title &quot;Sovereign of Two Continents and Khan of Khans of Two Seas.</em></figcaption></figure><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66585c32acf330a30e7c171d_64db322aa16a8c81033554d4_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%2015.webp"><figcaption><em>In 1475 the Ottoman forces, under the command of Gedik Ahmet Pasha, conquered the Greek Principality of Theodoro and the Genoese colonies at Cembalo, Soldaia, and Caffa (modern Feodosiya). Thenceforth the khanate was a protectorate of the Ottoman Empire. The Ottoman sultan enjoyed veto power over the selection of new Crimean khans. The Empire annexed the Crimean coast but recognized the legitimacy of the khanate rule of the steppes, as the khans were descendants of Genghis Khan</em></figcaption></figure><h3 id="feb-2023-2">Conclusions</h3><p>During our research we demonstrated that diffusion models can be used to generate maps.</p><p>We showed that, depending on the prompt, diffusion models are capable of generating parts of the map (region, province or even smaller scale), accurately re-draw borders according to a historical period, and editing already-existing maps based on new context.</p><p>We’ve shown that using generalized map dataset we can create a maps-only version of diffusion network, and with power of unsupervised pre-training at scale it will be able to achieve high generalization capabilities.</p><p>We’ve shown that using generalized map dataset we can create a maps-only version of diffusion network, and with power of unsupervised pre-training at scale it will be able to achieve high generalization capabilities.</p><h3 id="feb-2023-3">Additional steps that may be taken into consideration</h3><ol><li>Train a model for longer and on a larger dataset</li><li>Explore different text2image networks</li><li>Tune the model on “downstream tasks” - i.e., editing maps based on prompt, generating map given year and region, etc.</li><li>Improve understanding of textual part of the network by training on text only</li></ol><h3 id="feb-2023-4">Next steps with regard to overall project development</h3><p>To verify the hypothesis in full and make generated maps usable on physical maps, the following tasks need to be addressed:</p><ol><li>Learn how to translate generated maps into external format (i.e., OpenStreetMap). It would be necessary to “read” generated maps. In our vision, this problem has to be split into two parts: identification of countries and borders and matching them with textual information (i.e., country names). It is possible to integrate identification of countries and borders into a diffusion network.</li><li>Maps should be generated  in different styles. For that, one may assign various labels to maps in the dataset, based on content (i.e., political map, religious map) and style (lithography map, globe). Once labeled, labels would be inserted in prompt and be later used for generation.</li><li>Finally, we could add some input-output layers to the model, and get different outputs from it (i.e., provide each map with coordinates of its boundaries, map type and any other information)</li></ol>
+      </article>
+      <article class="post" id="dec-2022">
+        <div class="post-meta">December 2022<span>Anadea</span></div>
+        <h2 class="pt">A “Toy” Dataset for the Initial Learning</h2>
+        <p>This article covers the first stage of our research into generating historical maps using neural networks. Our initial work focuses on a simple &quot;toy&quot; dataset for preliminary learning. Here, we examine how the StableDiffusion model responds to textual prompts and what results can be expected at this early stage.</p><h3 id="dec-2022-1">Project Goals and our ideas</h3><p>Map generation project was focused on the idea that <em>accurate historical maps can be generated using neural networks based on textual information</em></p><p>Our research aimed to test a hypothesis that historical maps of high quality can be generated with diffusion models from prompts with textual description of requested region and historical period. Our task was to check that specifically StableDiffusion can be used, and to understand its possibilities and limitations with regard to how it understands prompts.</p><p>We decided to start with the following ideas in mind:</p><ul><li>Use StableDiffusion as our base network</li><li>Explore how to generate maps from different prompts - starting from easiest to hardest.</li><li>Conduct experiments with one prompt at a time.</li><li>Each experiment has its own training data.</li><li>During the experiment network is additionally trained to generate maps from textual prompts like in training data.</li><li>After the first phase of experiments is done, collect a large corpora of historical texts and maps – and train StableDiffusion on various maps and real historical texts.</li></ul><h3 id="dec-2022-2">Used data</h3><p>To speed up our research, we used a “toy” dataset of historical maps for experiment purposes. It was based on <a href="https://youtu.be/UY9P0QSxlnI" target="_blank" rel="noopener">this video</a> and consisted of yearly maps of Europe in a single style. This dataset was not historically accurate, yet it let us understand the challenges of real-world data.</p><p>Time period of maps that we used for experiments was limited to <em>1000 A.D. - 1800 A.D.</em></p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665848494eeebaab4f362fe6_64d62704389a14cd393dd5cd_1400_original_12740.webp"><figcaption><em>Original map. Prompts for different tasks are different</em></figcaption></figure><p>Each image in a dataset had a corresponding prompt where region, year and list of countries could have been mentioned.</p><p>We used StableDiffusion (mostly, v.2.1) and trained the U-Net part of the model using &lt;image, prompt&gt; pairs, and then evaluated using prompts in and out of the given time period. A typical dataset for such an experiment consisted of <em>700 </em>to <em>8000 </em>image-text pairs, which was enough for experimenting purposes.</p><h3 id="dec-2022-3">Experiments and results</h3><p>We’ve done five major experiments, each time feeding the model with more complex prompts:</p><p>1. Generate a map given prompt with a year and an image of a map.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870340a6d944ac7108396_64db28966554279bde2e03f5_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%201.webp"></figure><p>The goal was to check the possibility of generating maps that would change based on a year in a prompt and see how SD catches map style.</p><p>We got good results:</p><ul><li>Generated maps borders are highly accurate</li><li>There were almost no artifacts, generation quality is good</li><li>We even got readable country names, which was not expected</li></ul><p>Generated examples: (click to open larger images)</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665871a25e93638a0837d16c_64d62af41cb64aa12b8783d3_maps-group%20(1).webp"><figcaption>Prompt: <em>“A map of Europe in a year 1400” | “A map of Europe in a year 1600”</em></figcaption></figure><p>These results can conclude that the model can change countries and their borders using a given year.</p><p>2. Generate a map given prompt with a year and list of countries on a part of a map.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870f8326f2ffe71d7d3dd_64db297c19c92a97dd0ed997_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%202.webp"></figure><p>The goal was to check if the model can understand connections between country and region, and generate smaller maps where countries from the prompt would be displayed.</p><p>Results for this experiment were great, the model was drawing accurate crops of different regions. By scaling the dataset with different crops we could potentially train a model to generate very small parts of the map or manipulate the scale of the map through the prompt.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6658710f4d92d943062810df_64db29ed0d43070d1995d1db_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%203.webp"></figure><p>3. Generate a map given prompt with a year and a message like “country A conquered country B”.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870e7aac9925db539d755_64db2a812868255d11becf8d_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%204.webp"></figure><p>In our next experiment we wanted to check if parts of the generated map can be manipulated through the prompt. Experiment results were mixed - final “accuracy” of the model is ~40% (based on the number of correct re-drawings of country B into colors of country A).</p><p>Although the results were poor, the experiment was still useful:</p><ul><li>We discovered <strong>LoRA</strong> - a method to quickly learn new “concepts”, such as borders of specific countries - and to learn it in literally seconds.</li><li>We learned that not all the prompts fit diffusion models - partially because most prompts in datasets used for pretraining only describe an image - and do not give any instructions on how to change it. We concluded that manipulating a generated map is a different task.</li><li>We found a special version of SD trained specifically to edit images -Instruct Pix2Pix. Training InstructPix2Pix to edit maps became our next experiment.</li></ul><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66587247c1333580e656cba1_64db2affdfd00c801322d5a6_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%205.webp"></figure><p>4. Edit a map given prompt with a year and a message like “country A conquered country B”.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870ae0fbe50cb30e57055_64db2b7d0d43070d1997a1ed_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%206.webp"></figure><p>In this experiment we wanted to check if map can be edited with a prompt that describes certain changes (i.e., year is the same, but a certain country conquered another country). We trained InstructPix2Pix to edit the original map with a certain edit instruction.</p><p>Results were accurate - model did exactly what was asked by a prompt:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665872910c2a32059b851cb1_64db2c209e5748c01547b829_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%207.webp"></figure><p>5. Edit and generate maps based on historical texts of arbitrary length</p><p>A fundamental limitation of the StableDiffusion model is that the max length of its text encoder (CLIP) is limited to 77 tokens.  To overcome this limitation we implemented a trick of splitting input text into chunks of 77 tokens, encoding each chunk into its own embedding, and feeding the model with average embedding. To verify that average embeddings do not negatively affect model generation capabilities we trained both vanilla SD that generates maps from long inputs and InstructPix2Pix model for editing maps based on longer texts.</p><p>For longer prompts, we decided to query DBPedia for information on historical events:</p><p>- For XVth century, we got descriptions of 286 events, 213 of them were longer than 77 tokens</p><p>- For InstructPix2Pix model we used the scheme from previous experiment - having a map and event for a year X, we can:</p><ul><li>Use map for a year X as edited image</li><li>Use event description as prompt</li><li>Use map for a year X-N (N close to 10) as an original map</li><li>Generate samples with different N re-writing the prompts using LLM</li></ul><p>- ~2200 pairs - enough for basic training</p><h4>Results:</h4><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66587344eef246f71ee58759_64db2d1e6dec8ad339be52f9_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%208.webp"></figure><p>Results demonstrated that the model understands long prompts, uses texts from various parts of the prompt and can work with very long texts.</p><h3 id="dec-2022-4">Experiments conclusions</h3><p>Aforementioned experiments were a necessary foundation to understand model behavior while training on real maps and texts.</p><p>During experiments, we discovered a few important things that allow us to speed up future development. Here are just a few of them:Found an effective way to increase generated image size and quality up to 16x using SuperResolution. This allows us to potentially generate images up to size 12288x12288. (Generated examples in the doc are 3072x3072 and are already of decent quality).</p><ol><li>Started using LPIPS as an evaluation metric - it allows us to measure how similar the generated image is to the original .</li><li>Sped up training process by at least 3 times (using memory-efficient optimizers, experimental implementation of certain network layers and utilizing more aggressive training strategies that allow us reduce number of training steps 10 times)</li><li>Experimented with training models on different checkpoints at different resolutions, and concluded that the highest quality of images can be achieved with SD-2.1 at 768x768, with SD2.1 being the best checkpoint available so far overall (SD-1.5 may be better at generating texts, but is generally worse and unable to work with 768x768 without proper fine-tuning on high-res images). Most of our experiments were on images of 512x512 due to time and resource constraints.</li></ol>
+      </article>
+    </div>
+  </section>
+
+  <!-- 3. Финал — как в About us -->
+  <section class="outro">
+    <img class="outro-map" src="../map-builder-new/media/style-custom.jpg" alt="" loading="lazy">
+    <h2>See the result on the map</h2>
+    <p>Every update in this diary is already live on the map.</p>
+    <div class="actions">
+      <a class="btn solid accent" href="https://map.historica.org/">Explore the map</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="https://www.historica.org/blog">Blog</a>
+      <a href="https://www.historica.org/news">News</a>
+      <a href="index.html">Technology</a>
+      <a href="../about-new/index.html">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="#">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2026 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+/* Меню шапки. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\b(signed-in|guest-login)\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+<script>
+/* первый экран собирается при загрузке — как в About us */
+(function(){ var h=document.querySelector(".tech .hero"); if(!h) return;
+  h.classList.add("asm"); h.querySelectorAll(".hero-in, .how, .actions").forEach(function(el){ el.classList.add("asm-a"); });
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ h.classList.add("on"); }); }); })();
+
+/* читалка: какая статья и какой подзаголовок сейчас читаются.
+   Проверка по прокрутке, не IntersectionObserver (он молчит в фоновой вкладке). */
+(function(){
+  var side=document.querySelector(".side"), toc=document.getElementById("toc"); if(!toc) return;
+  var btn=side.querySelector(".side-btn"), cur=side.querySelector(".side-btn-cur");
+  var items=[].slice.call(toc.querySelectorAll("li.art-li")).map(function(li){
+    var a=li.querySelector(".art"), post=document.getElementById(a.hash.slice(1));
+    var subs=[].slice.call(li.querySelectorAll(".subs a")).map(function(s){ return {a:s, el:document.getElementById(s.hash.slice(1))}; });
+    return {li:li, a:a, post:post, subs:subs}; });
+  var last=null;
+  function line(){ return innerHeight*0.3; }
+  function spy(){
+    var y=line(), act=null;
+    items.forEach(function(it){ if(it.post.getBoundingClientRect().top<y) act=it; });
+    items.forEach(function(it){ it.li.classList.toggle("on", it===act); if(it!==act) it.a.removeAttribute("aria-current"); });
+    if(!act){ cur.textContent=""; last=null; return; }
+    act.a.setAttribute("aria-current","true");
+    var r=act.post.getBoundingClientRect(), p=Math.min(1, Math.max(0, (y-r.top)/r.height));
+    act.a.style.setProperty("--p", p.toFixed(3));
+    var sub=null; act.subs.forEach(function(s){ if(s.el.getBoundingClientRect().top<y) sub=s; });
+    act.subs.forEach(function(s){ s.a.classList.toggle("on", s===sub); });
+    cur.textContent=act.a.querySelector("small").textContent+" · "+act.a.querySelector("b").textContent;
+    /* сменилась статья — подкрутить список так, чтобы она была видна (листаем только список, не страницу) */
+    if(act!==last){ last=act;
+      var t=act.li.offsetTop-toc.offsetTop, h=toc.clientHeight;
+      if(t<toc.scrollTop || t+act.a.offsetHeight>toc.scrollTop+h) toc.scrollTo({top:Math.max(0, t-h*0.25), behavior:"smooth"}); }
+  }
+  addEventListener("scroll", spy, {passive:true}); addEventListener("resize", spy); addEventListener("hashchange", spy); spy();
+
+  /* телефон: «Contents» открывает список; выбор пункта — закрывает */
+  function open(on){ side.classList.toggle("open", on); btn.setAttribute("aria-expanded", on); }
+  btn.addEventListener("click", function(){ open(!side.classList.contains("open")); });
+  toc.addEventListener("click", function(e){ if(e.target.closest("a")) open(false); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && side.classList.contains("open")){ open(false); btn.focus(); } });
+})();
+</script>
+</body>
+</html>
