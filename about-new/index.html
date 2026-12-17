@@ -233,6 +233,16 @@ a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus
 .foot-logo img{height:44px; display:block}
 .foot-nav{display:flex; gap:var(--s-24)}
 .foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a{white-space:nowrap}
+/* 17 декабря 2026: в подвале те же пункты, что в шапке (+ Maps, Map Builder) — восемь
+   в ряд между логотипом и иконками уже 1120 не помещались, страница уезжала вбок.
+   Уже 1120 (там же вкладки шапки уходят в бургер) — подвал по центру в три ряда,
+   пункты переносятся; на телефоне столбик, как раньше (@media страницы). */
+@media (max-width: 1119px){
+  .foot-top{grid-template-columns:1fr; justify-items:center}
+  .foot-nav{flex-wrap:wrap; justify-content:center; row-gap:var(--s-12)}
+  .foot-social{justify-content:center}
+}
 .foot-nav a:hover{opacity:var(--o-2)}
 .foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
 .foot-social a{display:block; width:24px; height:24px}
@@ -1265,6 +1275,8 @@ main.about{overflow-x:clip}
       <a href="https://www.historica.org/blog">Blog</a>
       <a href="https://www.historica.org/news">News</a>
       <a href="../technology-new/index.html">Technology</a>
+      <a href="../maps-new/index.html">Maps</a>
+      <a href="../map-builder-new/index.html">Map Builder</a>
       <a href="index.html">About us</a>
       <a href="https://www.historica.org/contacts">Contact us</a>
       <a class="foot-donate" href="../donations-new/index.html">Make a Donation</a>
