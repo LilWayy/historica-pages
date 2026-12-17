@@ -551,15 +551,15 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .how i{font:var(--ts-num); font-style:normal; font-variant-numeric:tabular-nums; color:var(--accent)}
 .how h2{margin-top:var(--s-8); font:var(--ts-label); text-wrap:balance}
 .how p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-2)}
-.how-fig{position:relative; margin:0}
-.how-fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
+.how-fig, .pn-fig{position:relative; margin:0}
+.how-fig img, .pn-fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
 
 /* шаги — три карточки: картинка шага сверху, под ней полный текст (вариант В, выбран 17 дек 2026) */
 .how{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--gutter)}
-.how > li{display:flex; flex-direction:column; border-radius:var(--r-l); border:1px solid var(--line); overflow:hidden;
+.how > li, .post-nav > a{display:flex; flex-direction:column; border-radius:var(--r-l); border:1px solid var(--line); overflow:hidden;
   background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
-.how-fig{aspect-ratio:16/9; background:var(--navy); border-bottom:1px solid var(--line)}
-.how-txt{padding:var(--s-24)}
+.how-fig, .pn-fig{aspect-ratio:16/9; background:var(--navy); border-bottom:1px solid var(--line)}
+.how-txt, .pn-txt{padding:var(--s-24)}
 
 /* 2. читалка: список — колонки 1–3, текст — 4–11 (8 колонок: длинная строка не читается) */
 .reader{display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); align-items:start;
@@ -608,6 +608,40 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .post figure img{display:block; max-width:100%; height:auto; margin:0 auto; border-radius:var(--r-m); border:1px solid var(--line); background:var(--navy)}
 .post figcaption{margin-top:var(--s-12); font:var(--ts-caption); color:var(--text-2); text-align:center}
 
+/* одна статья за раз (17 дек 2026): все 13 подряд давали ~110 экранов до подвала.
+   Без скриптов статьи идут подряд, как раньше. */
+.js .post{display:none; padding-top:0; border-top:0}
+.js .post.cur{display:block}
+.post:focus, .hero h1:focus{outline:none} /* фокус переносится сюда скриптом, рамка не нужна */
+/* под статьёй — соседние по оглавлению: «Previous article» — выше в списке, «Next article» — ниже
+   (вариант 3, 17 дек 2026: стрелки по списку, а не по времени — так навигация статей понятнее) */
+.post-nav{display:grid; grid-template-columns:1fr 1fr; gap:var(--gutter); padding:var(--s-32) 0 0; border-top:1px solid var(--line)}
+/* мини-карточки соседних статей (17 дек 2026): карточка шагов первого экрана —
+   превью из статьи, дата, название и кнопка. Вся карточка — ссылка, .btn внутри — её видимая кнопка. */
+.post-nav > a{text-decoration:none; color:var(--white); transition:border-color var(--dur-2) var(--ease)}
+.post-nav > a[hidden]{display:none}
+.post-nav > a:hover{border-color:var(--glass-stroke)}
+.post-nav > a:hover .btn{background:var(--glass-hover)}
+.post-nav > a:focus-visible{outline:var(--focus); outline-offset:2px}
+.post-nav > a:active .btn{transform:scale(0.98)}
+.post-nav .older{grid-column:2}
+.pn-txt{display:flex; flex-direction:column; align-items:flex-start; flex:1}
+.pn-date{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.pn-fig{display:block}
+.pn-t{margin:var(--s-8) 0 var(--s-24); font:var(--ts-label); text-wrap:balance}
+.pn-txt .btn{margin-top:auto}
+
+/* кнопка «наверх»: появляется, когда первый экран ушёл из вида */
+.to-top{position:fixed; right:var(--pad); bottom:var(--s-24); z-index:20; width:var(--ctl); height:var(--ctl); display:grid; place-items:center;
+  border-radius:var(--r-round); border:1px solid var(--glass-stroke); color:var(--white); cursor:pointer; box-shadow:var(--shadow-s);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  transition:opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), visibility 0s var(--dur-2)}
+.to-top:not(.on){opacity:0; visibility:hidden; transform:translateY(8px)}
+.to-top.on{transition-delay:0s}
+.to-top:hover{background:var(--navy)}
+.to-top:focus-visible{outline:var(--focus); outline-offset:2px}
+.to-top svg{width:var(--icon-s); height:var(--icon-s)}
+
 /* 3. финал — как в About us */
 .outro{position:relative; overflow:hidden; isolation:isolate; margin:var(--s-80) var(--pad); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
   background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
@@ -646,7 +680,10 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   .toc-head{display:none}
   .toc-head + .toc-y, .toc-y:first-child{margin-top:0}
   .post, .post h3{scroll-margin-top:calc(var(--head) + var(--ctl) + var(--s-32))}
-  .post:first-child{padding-top:var(--s-40)}
+  .post:first-child, .js .post{padding-top:var(--s-40)}
+  .post-nav{grid-template-columns:1fr; gap:var(--s-12)}
+  .post-nav .older{grid-column:1}
+  .post-nav .btn{align-self:stretch; justify-content:center}
 }
 @media (max-width: 700px){
   .hero{padding-top:calc(var(--head) + var(--s-32))}
@@ -925,8 +962,17 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
         <h2 class="pt">A “Toy” Dataset for the Initial Learning</h2>
         <p>This article covers the first stage of our research into generating historical maps using neural networks. Our initial work focuses on a simple &quot;toy&quot; dataset for preliminary learning. Here, we examine how the StableDiffusion model responds to textual prompts and what results can be expected at this early stage.</p><h3 id="dec-2022-1">Project Goals and our ideas</h3><p>Map generation project was focused on the idea that <em>accurate historical maps can be generated using neural networks based on textual information</em></p><p>Our research aimed to test a hypothesis that historical maps of high quality can be generated with diffusion models from prompts with textual description of requested region and historical period. Our task was to check that specifically StableDiffusion can be used, and to understand its possibilities and limitations with regard to how it understands prompts.</p><p>We decided to start with the following ideas in mind:</p><ul><li>Use StableDiffusion as our base network</li><li>Explore how to generate maps from different prompts - starting from easiest to hardest.</li><li>Conduct experiments with one prompt at a time.</li><li>Each experiment has its own training data.</li><li>During the experiment network is additionally trained to generate maps from textual prompts like in training data.</li><li>After the first phase of experiments is done, collect a large corpora of historical texts and maps – and train StableDiffusion on various maps and real historical texts.</li></ul><h3 id="dec-2022-2">Used data</h3><p>To speed up our research, we used a “toy” dataset of historical maps for experiment purposes. It was based on <a href="https://youtu.be/UY9P0QSxlnI" target="_blank" rel="noopener">this video</a> and consisted of yearly maps of Europe in a single style. This dataset was not historically accurate, yet it let us understand the challenges of real-world data.</p><p>Time period of maps that we used for experiments was limited to <em>1000 A.D. - 1800 A.D.</em></p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665848494eeebaab4f362fe6_64d62704389a14cd393dd5cd_1400_original_12740.webp"><figcaption><em>Original map. Prompts for different tasks are different</em></figcaption></figure><p>Each image in a dataset had a corresponding prompt where region, year and list of countries could have been mentioned.</p><p>We used StableDiffusion (mostly, v.2.1) and trained the U-Net part of the model using &lt;image, prompt&gt; pairs, and then evaluated using prompts in and out of the given time period. A typical dataset for such an experiment consisted of <em>700 </em>to <em>8000 </em>image-text pairs, which was enough for experimenting purposes.</p><h3 id="dec-2022-3">Experiments and results</h3><p>We’ve done five major experiments, each time feeding the model with more complex prompts:</p><p>1. Generate a map given prompt with a year and an image of a map.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870340a6d944ac7108396_64db28966554279bde2e03f5_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%201.webp"></figure><p>The goal was to check the possibility of generating maps that would change based on a year in a prompt and see how SD catches map style.</p><p>We got good results:</p><ul><li>Generated maps borders are highly accurate</li><li>There were almost no artifacts, generation quality is good</li><li>We even got readable country names, which was not expected</li></ul><p>Generated examples: (click to open larger images)</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665871a25e93638a0837d16c_64d62af41cb64aa12b8783d3_maps-group%20(1).webp"><figcaption>Prompt: <em>“A map of Europe in a year 1400” | “A map of Europe in a year 1600”</em></figcaption></figure><p>These results can conclude that the model can change countries and their borders using a given year.</p><p>2. Generate a map given prompt with a year and list of countries on a part of a map.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870f8326f2ffe71d7d3dd_64db297c19c92a97dd0ed997_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%202.webp"></figure><p>The goal was to check if the model can understand connections between country and region, and generate smaller maps where countries from the prompt would be displayed.</p><p>Results for this experiment were great, the model was drawing accurate crops of different regions. By scaling the dataset with different crops we could potentially train a model to generate very small parts of the map or manipulate the scale of the map through the prompt.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/6658710f4d92d943062810df_64db29ed0d43070d1995d1db_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%203.webp"></figure><p>3. Generate a map given prompt with a year and a message like “country A conquered country B”.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870e7aac9925db539d755_64db2a812868255d11becf8d_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%204.webp"></figure><p>In our next experiment we wanted to check if parts of the generated map can be manipulated through the prompt. Experiment results were mixed - final “accuracy” of the model is ~40% (based on the number of correct re-drawings of country B into colors of country A).</p><p>Although the results were poor, the experiment was still useful:</p><ul><li>We discovered <strong>LoRA</strong> - a method to quickly learn new “concepts”, such as borders of specific countries - and to learn it in literally seconds.</li><li>We learned that not all the prompts fit diffusion models - partially because most prompts in datasets used for pretraining only describe an image - and do not give any instructions on how to change it. We concluded that manipulating a generated map is a different task.</li><li>We found a special version of SD trained specifically to edit images -Instruct Pix2Pix. Training InstructPix2Pix to edit maps became our next experiment.</li></ul><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66587247c1333580e656cba1_64db2affdfd00c801322d5a6_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%205.webp"></figure><p>4. Edit a map given prompt with a year and a message like “country A conquered country B”.</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665870ae0fbe50cb30e57055_64db2b7d0d43070d1997a1ed_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%206.webp"></figure><p>In this experiment we wanted to check if map can be edited with a prompt that describes certain changes (i.e., year is the same, but a certain country conquered another country). We trained InstructPix2Pix to edit the original map with a certain edit instruction.</p><p>Results were accurate - model did exactly what was asked by a prompt:</p><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/665872910c2a32059b851cb1_64db2c209e5748c01547b829_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%207.webp"></figure><p>5. Edit and generate maps based on historical texts of arbitrary length</p><p>A fundamental limitation of the StableDiffusion model is that the max length of its text encoder (CLIP) is limited to 77 tokens.  To overcome this limitation we implemented a trick of splitting input text into chunks of 77 tokens, encoding each chunk into its own embedding, and feeding the model with average embedding. To verify that average embeddings do not negatively affect model generation capabilities we trained both vanilla SD that generates maps from long inputs and InstructPix2Pix model for editing maps based on longer texts.</p><p>For longer prompts, we decided to query DBPedia for information on historical events:</p><p>- For XVth century, we got descriptions of 286 events, 213 of them were longer than 77 tokens</p><p>- For InstructPix2Pix model we used the scheme from previous experiment - having a map and event for a year X, we can:</p><ul><li>Use map for a year X as edited image</li><li>Use event description as prompt</li><li>Use map for a year X-N (N close to 10) as an original map</li><li>Generate samples with different N re-writing the prompts using LLM</li></ul><p>- ~2200 pairs - enough for basic training</p><h4>Results:</h4><figure><img alt="" loading="lazy" src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/66587344eef246f71ee58759_64db2d1e6dec8ad339be52f9_%D0%9A%D0%B0%D1%80%D1%82%D0%B0%208.webp"></figure><p>Results demonstrated that the model understands long prompts, uses texts from various parts of the prompt and can work with very long texts.</p><h3 id="dec-2022-4">Experiments conclusions</h3><p>Aforementioned experiments were a necessary foundation to understand model behavior while training on real maps and texts.</p><p>During experiments, we discovered a few important things that allow us to speed up future development. Here are just a few of them:Found an effective way to increase generated image size and quality up to 16x using SuperResolution. This allows us to potentially generate images up to size 12288x12288. (Generated examples in the doc are 3072x3072 and are already of decent quality).</p><ol><li>Started using LPIPS as an evaluation metric - it allows us to measure how similar the generated image is to the original .</li><li>Sped up training process by at least 3 times (using memory-efficient optimizers, experimental implementation of certain network layers and utilizing more aggressive training strategies that allow us reduce number of training steps 10 times)</li><li>Experimented with training models on different checkpoints at different resolutions, and concluded that the highest quality of images can be achieved with SD-2.1 at 768x768, with SD2.1 being the best checkpoint available so far overall (SD-1.5 may be better at generating texts, but is generally worse and unable to work with 768x768 without proper fine-tuning on high-res images). Most of our experiments were on images of 512x512 due to time and resource constraints.</li></ol>
       </article>
+      <!-- соседние статьи; ссылки ставит скрипт читалки -->
+      <nav class="post-nav" aria-label="More from the lab diary" hidden>
+        <a class="newer" href="#"><span class="pn-fig"><img alt="" loading="lazy"></span><span class="pn-txt"><span class="pn-date"></span><span class="pn-t"></span><span class="btn">← Previous article</span></span></a>
+        <a class="older" href="#"><span class="pn-fig"><img alt="" loading="lazy"></span><span class="pn-txt"><span class="pn-date"></span><span class="pn-t"></span><span class="btn">Next article →</span></span></a>
+      </nav>
     </div>
   </section>
+
+  <button class="to-top" type="button" aria-label="Back to top">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
 
   <!-- 3. Финал — как в About us -->
   <section class="outro">
@@ -1095,25 +1141,81 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
     var a=li.querySelector(".art"), post=document.getElementById(a.hash.slice(1));
     var subs=[].slice.call(li.querySelectorAll(".subs a")).map(function(s){ return {a:s, el:document.getElementById(s.hash.slice(1))}; });
     return {li:li, a:a, post:post, subs:subs}; });
-  var last=null;
+  /* Одна статья за раз (17 дек 2026). Открыта та, на которую ведёт адрес
+     (#oct-2026 или подзаголовок внутри неё, #oct-2026-2), иначе — самая свежая.
+     Ссылки на статьи не прокручивают страницу к ней, а меняют статью справа. */
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
+  var nav=document.querySelector(".post-nav"), newer=nav.querySelector(".newer"), older=nav.querySelector(".older");
+  var shown=null;
+  function title(it){ return it.a.querySelector("small").textContent+" · "+it.a.querySelector("b").textContent; }
+  function find(id){
+    var el=id && document.getElementById(id); if(!el) return null;
+    for(var i=0;i<items.length;i++) if(items[i].post.contains(el)) return {it:items[i], el:el};
+    return null;
+  }
+  function link(a, it){
+    a.hidden=!it; if(!it) return;
+    a.href="#"+it.post.id;
+    a.querySelector(".pn-date").textContent=it.a.querySelector("small").textContent;
+    a.querySelector(".pn-t").textContent=it.a.querySelector("b").textContent;
+    /* превью — первая картинка статьи; в двух статьях 2024 картинок нет — карта из шага 3 */
+    var img=it.post.querySelector("img");
+    a.querySelector(".pn-fig img").src=img ? (img.currentSrc || img.src) : "media/how-3-map.jpg";
+  }
+  function show(it){
+    if(shown===it) return; shown=it;
+    items.forEach(function(x){
+      var on=x===it; x.post.classList.toggle("cur", on); x.li.classList.toggle("on", on);
+      if(on) x.a.setAttribute("aria-current","true"); else x.a.removeAttribute("aria-current");
+    });
+    var i=items.indexOf(it); link(newer, items[i-1]); link(older, items[i+1]); nav.hidden=false;
+    it.post.after(nav);
+    cur.textContent=title(it);
+    /* подкрутить список так, чтобы статья была в нём видна (листаем только список, не страницу) */
+    var t=it.li.offsetTop-toc.offsetTop, h=toc.clientHeight;
+    if(h && (t<toc.scrollTop || t+it.a.offsetHeight>toc.scrollTop+h)) toc.scrollTo({top:Math.max(0, t-h*0.25)});
+    spy();
+  }
+  /* открыть статью по id и прокрутить к ней (или к подзаголовку).
+     Другая статья — прыжок без анимации: текст под ним всё равно сменился. */
+  function go(id, focus){
+    var r=find(id); if(!r) return false;
+    var changed=shown!==r.it; show(r.it);
+    r.el.scrollIntoView({block:"start", behavior:(changed || reduce.matches) ? "auto" : "smooth"});
+    if(focus && changed){ r.it.post.setAttribute("tabindex","-1"); r.it.post.focus({preventScroll:true}); }
+    return true;
+  }
+  document.addEventListener("click", function(e){
+    var a=e.target.closest('a[href^="#"]'); if(!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id=a.hash.slice(1); if(!find(id)) return;
+    e.preventDefault();
+    if(location.hash!=="#"+id) history.pushState(null, "", "#"+id);
+    go(id, !!a.closest(".toc, .post-nav"));
+  });
+  /* «назад» в браузере: вернуть статью из адреса; адрес без статьи — самая свежая */
+  addEventListener("popstate", function(){ if(!go(location.hash.slice(1))) show(items[0]); });
+  addEventListener("hashchange", function(){ go(location.hash.slice(1)); });
+
+  /* прогресс чтения в списке и подсвеченный подзаголовок — у открытой статьи */
   function line(){ return innerHeight*0.3; }
   function spy(){
-    var y=line(), act=null;
-    items.forEach(function(it){ if(it.post.getBoundingClientRect().top<y) act=it; });
-    items.forEach(function(it){ it.li.classList.toggle("on", it===act); if(it!==act) it.a.removeAttribute("aria-current"); });
-    if(!act){ cur.textContent=""; last=null; return; }
-    act.a.setAttribute("aria-current","true");
-    var r=act.post.getBoundingClientRect(), p=Math.min(1, Math.max(0, (y-r.top)/r.height));
-    act.a.style.setProperty("--p", p.toFixed(3));
-    var sub=null; act.subs.forEach(function(s){ if(s.el.getBoundingClientRect().top<y) sub=s; });
-    act.subs.forEach(function(s){ s.a.classList.toggle("on", s===sub); });
-    cur.textContent=act.a.querySelector("small").textContent+" · "+act.a.querySelector("b").textContent;
-    /* сменилась статья — подкрутить список так, чтобы она была видна (листаем только список, не страницу) */
-    if(act!==last){ last=act;
-      var t=act.li.offsetTop-toc.offsetTop, h=toc.clientHeight;
-      if(t<toc.scrollTop || t+act.a.offsetHeight>toc.scrollTop+h) toc.scrollTo({top:Math.max(0, t-h*0.25), behavior:"smooth"}); }
+    if(!shown) return;
+    var y=line(), r=shown.post.getBoundingClientRect(), p=Math.min(1, Math.max(0, (y-r.top)/r.height));
+    shown.a.style.setProperty("--p", p.toFixed(3));
+    var sub=null; shown.subs.forEach(function(s){ if(s.el.getBoundingClientRect().top<y) sub=s; });
+    shown.subs.forEach(function(s){ s.a.classList.toggle("on", s===sub); });
   }
-  addEventListener("scroll", spy, {passive:true}); addEventListener("resize", spy); addEventListener("hashchange", spy); spy();
+  addEventListener("scroll", spy, {passive:true}); addEventListener("resize", spy);
+  if(!go(location.hash.slice(1))) show(items[0]);
+
+  /* кнопка «наверх»: видна, когда первый экран ушёл из вида */
+  var top=document.querySelector(".to-top");
+  function topBtn(){ top.classList.toggle("on", scrollY>innerHeight); }
+  addEventListener("scroll", topBtn, {passive:true}); topBtn();
+  top.addEventListener("click", function(){
+    scrollTo({top:0, behavior:reduce.matches ? "auto" : "smooth"});
+    var h1=document.querySelector(".hero h1"); h1.setAttribute("tabindex","-1"); h1.focus({preventScroll:true});
+  });
 
   /* телефон: «Contents» открывает список; выбор пункта — закрывает */
   function open(on){ side.classList.toggle("open", on); btn.setAttribute("aria-expanded", on); }
