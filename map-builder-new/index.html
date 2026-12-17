@@ -105,7 +105,7 @@ a{color:inherit}
   --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
   --t-body:    16px;   /* кнопки, меню, списки */
   --t-num:     18px;   /* год в плашке */
-  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
@@ -113,8 +113,8 @@ a{color:inherit}
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
-  /* межстрочный */
-  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
   /* скругления: внутреннее = внешнее минус отступ */
   --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
   /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
@@ -152,14 +152,23 @@ a{color:inherit}
   --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
   --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
   --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
 }
+body{letter-spacing:var(--ls-text)}
 
 /* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
    Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
    затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
    карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
 :root{
-  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
   --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
   --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
   --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
@@ -506,7 +515,7 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
 .hero{position:relative; overflow:hidden; background:var(--deep); padding:calc(var(--head) + var(--s-40)) var(--pad) var(--s-80)}
 .hero-t{position:relative; max-width:880px; margin:0 auto; text-align:center}
 .hero-t h1{font:var(--ts-h1); text-wrap:balance}
-.hero-t p{margin:var(--s-24) auto 0; max-width:var(--col); font:var(--ts-lead); color:var(--text-2)}
+.hero-t p{margin:var(--s-24) auto 0; max-width:var(--col); font:var(--ts-lead); color:var(--text-1)}
 .hero-t .act{margin-top:var(--s-40); display:flex; gap:var(--s-16); justify-content:center}
 .dm-wrap{--dw:1040; position:relative; max-width:1040px; margin:var(--s-48) auto 0; aspect-ratio:16/9}
 .dm{position:absolute; left:0; top:0; width:calc(var(--dw) * 1px); height:calc(var(--dw) * 9px / 16);
@@ -612,7 +621,7 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
 .pop-in{max-width:var(--container); margin:0 auto}
 .pop-h{display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s-32)}
 .pop-h h2{margin-top:var(--s-16); font:var(--ts-h2)}
-.pop-h p{margin-top:var(--s-16); max-width:var(--col); font:var(--ts-lead); color:var(--text-2)}
+.pop-h p{margin-top:var(--s-16); max-width:var(--col); font:var(--ts-lead); color:var(--text-1)}
 .pop-h .btn{flex:none}
 .tabs{margin-top:var(--s-40); display:inline-flex; gap:var(--s-4); padding:var(--s-4); border-radius:var(--r-l);
       background:var(--glass); border:1px solid var(--line)}
@@ -654,7 +663,7 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
 .end{position:relative; background:var(--deep); padding:var(--s-80) var(--pad)} /* фон как у экрана над ним: шва нет */
 .end-in{position:relative; max-width:var(--col); margin:0 auto; text-align:center}
 .end-in h2{font:var(--ts-h2); text-wrap:balance}
-.end-in p{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-2)}
+.end-in p{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-1)}
 .end-in .act{margin-top:var(--s-32); display:flex; justify-content:center}
 .end-in .note{margin-top:var(--s-16); font:var(--ts-small)}
 .hero-t .note{margin-top:var(--s-16); font:var(--ts-small); color:var(--text-2); text-shadow:var(--text-glow)}
@@ -697,9 +706,9 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
 .ft.rev .ft-in{grid-template-columns:minmax(0, 8fr) minmax(0, 4fr)}
 .ft.rev .ft-tx{order:2}
 .ft-tx h2{margin-top:var(--s-16); font:var(--ts-h2); text-wrap:balance}
-.ft-tx p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2)}
+.ft-tx p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1)}
 .ft-tx ul{margin-top:var(--s-24); padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--s-12)}
-.ft-tx li{position:relative; padding-left:var(--s-24); font:var(--ts-body); color:var(--text-2)}
+.ft-tx li{position:relative; padding-left:var(--s-24); font:var(--ts-body); color:var(--text-1)}
 .ft-tx li::before{content:""; position:absolute; left:var(--s-4); top:.6em; width:6px; height:6px; border-radius:var(--r-round); background:var(--white)}
 .ft-tx li b{color:var(--white); font-weight:500}
 
@@ -863,7 +872,7 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
    без скриптов и при «меньше движения» — постер 1700 и год 1700. */
 .gf .tx{position:absolute; left:120px; top:108px; width:588px}
 .gf h2{margin-top:var(--s-16); font:var(--ts-h2); text-wrap:balance}
-.gf p{margin-top:var(--s-24); font:var(--ts-lead)}
+.gf p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1)}
 .gf .chips{display:flex; gap:var(--s-8); margin-top:var(--s-32)}
 .gf .chips span{display:flex; align-items:center; height:var(--s-32); padding:0 var(--s-16); border-radius:var(--r-m); border:1px solid var(--stroke); font:var(--ts-small-m)}
 /* Вариант D (выбор Андрея, 7 декабря 2026, work/gif-desk/gen.py, D.png): огромного года

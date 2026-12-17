@@ -90,7 +90,7 @@ a{color:inherit}
   --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
   --t-body:    16px;   /* кнопки, меню, списки */
   --t-num:     18px;   /* год в плашке */
-  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
@@ -98,8 +98,8 @@ a{color:inherit}
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
-  /* межстрочный */
-  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
   /* скругления: внутреннее = внешнее минус отступ */
   --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
   /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
@@ -137,14 +137,23 @@ a{color:inherit}
   --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
   --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
   --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
 }
+body{letter-spacing:var(--ls-text)}
 
 /* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
    Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
    затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
    карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
 :root{
-  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
   --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
   --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
   --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
@@ -541,8 +550,8 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .don h1{font:400 clamp(44px, 5vw, 72px)/1.05 var(--serif); margin-top:var(--s-16); text-wrap:balance}
 .don h2{font:var(--ts-h2); text-wrap:balance}
 .don h3{font:var(--ts-label-l)}
-.don .lead{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2)}
-.don p{font:var(--ts-body); color:var(--text-2)}
+.don .lead{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1)}
+.don p{font:var(--ts-body); color:var(--text-1)}
 .don p a{color:var(--white); text-underline-offset:2px}
 .btn.solid.accent{background:var(--accent); border-color:var(--accent); color:var(--navy)}
 .btn.solid.accent:hover{filter:brightness(1.08)}
@@ -607,7 +616,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .fold .short{font:var(--ts-body-m); color:var(--white)}
 
 .thanks h2{font:var(--ts-h2)}
-.thanks p{margin-top:var(--s-16); font:var(--ts-lead)}
+.thanks p{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-1)}
 
 /* ---------- вариант B «сначала форма» (выбор Андрея, 17 декабря 2026): заголовок слева, карточка справа ---------- */
 .b-hero{padding:calc(var(--head) + var(--s-40)) var(--pad) var(--s-64); display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); column-gap:var(--gutter); row-gap:var(--s-48); align-items:center; min-height:min(92vh, 860px)}
@@ -617,7 +626,8 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .uses{grid-template-columns:repeat(3, 1fr); margin-top:var(--s-40)}
 .use{padding:var(--s-32); border-radius:var(--r-l); border:1px solid var(--line);
   background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
-.aside{margin-top:var(--s-24); font:var(--ts-small); color:var(--text-3); max-width:var(--span-8)}
+/* .don p.aside: просто .aside проигрывал правилу .don p и выходил обычным текстом (17 дек 2026) */
+.don p.aside{margin-top:var(--s-24); font:var(--ts-small); color:var(--text-3); max-width:var(--span-8)}
 .folds{margin-top:var(--s-40)} /* во всю ширину колонки, как карточки выше (Андрей, 17 декабря 2026) */
 .thanks{text-align:center; padding:var(--s-80) var(--pad) var(--s-80)}
 .thanks p{max-width:var(--span-7); margin-left:auto; margin-right:auto}

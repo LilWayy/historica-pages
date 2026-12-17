@@ -107,7 +107,7 @@ a{color:inherit}
   --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
   --t-body:    16px;   /* кнопки, меню, списки */
   --t-num:     18px;   /* год в плашке */
-  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
@@ -115,8 +115,8 @@ a{color:inherit}
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
-  /* межстрочный */
-  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
   /* скругления: внутреннее = внешнее минус отступ */
   --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
   /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
@@ -154,14 +154,23 @@ a{color:inherit}
   --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
   --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
   --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
 }
+body{letter-spacing:var(--ls-text)}
 
 /* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
    Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
    затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
    карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
 :root{
-  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
   --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
   --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
   --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
@@ -564,7 +573,7 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
    Верх первого экрана — та же линия --text-top, что у остановок. */
 .intro{position:absolute; z-index:5; left:var(--pad); top:var(--text-top); width:var(--col)}
 .intro h1{font:var(--ts-h1)}
-.intro p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--white); text-shadow:var(--text-glow)}
+.intro p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1); text-shadow:var(--text-glow)}
 .intro .actions{margin-top:var(--s-48); display:flex; align-items:center; gap:var(--s-16)}
 /* вторая кнопка — такой же высоты, контуром: раньше это была серая подпись,
    её не было видно и было непонятно, что она нажимается */
@@ -624,8 +633,8 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
 .stop-in h2{margin-top:var(--s-16); font:var(--ts-h2)}
 /* заголовок в две строки — поровну: при 56 «…on one / map» оставлял слово сиротой */
 .intro h1, .stop-in h2{text-wrap:balance}
-.stop-in p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--white); text-shadow:var(--text-glow)}
-.stop-in ul{margin-top:var(--s-32); padding:0; list-style:none; font:var(--ts-body); color:var(--text-2); text-shadow:var(--text-glow)}
+.stop-in p{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1); text-shadow:var(--text-glow)}
+.stop-in ul{margin-top:var(--s-32); padding:0; list-style:none; font:var(--ts-body); color:var(--text-1); text-shadow:var(--text-glow)}
 /* У каждого пункта своя иконка вместо чёрточки (Андрей, 6 декабря 2026,
    вариант 3). Чёрточки Аня назвала «супер академичными»; иконки того же
    рисунка, что в карточках «Coming soon», — страница читается одним целым. */
@@ -719,7 +728,7 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
 }
 .fut i svg{width:12px; height:12px; flex:none}
 .fut b{display:block; font:var(--ts-lead-m)}
-.fut span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+.fut span{display:block; margin-top:var(--s-8); font:var(--ts-body); color:var(--text-1)}
 /* Экран низкий: пояснения под названиями убираются — иначе карточки
    уходят за низ экрана. */
 @media (min-width:1001px) and (max-height:820px){

@@ -90,7 +90,7 @@ a{color:inherit}
   --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
   --t-body:    16px;   /* кнопки, меню, списки */
   --t-num:     18px;   /* год в плашке */
-  --t-lead:    20px;   /* абзацы, заголовки карточек; телефон 16 */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
@@ -98,8 +98,8 @@ a{color:inherit}
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
-  /* межстрочный */
-  --lh-ctl: 1; --lh-head: 1.1; --lh-tight: 1.2; --lh-text: 1.5;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
   /* скругления: внутреннее = внешнее минус отступ */
   --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
   /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
@@ -137,14 +137,23 @@ a{color:inherit}
   --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
   --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
   --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
 }
+body{letter-spacing:var(--ls-text)}
 
 /* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
    Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
    затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
    карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
 :root{
-  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3) */
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
   --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
   --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
   --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
@@ -527,7 +536,7 @@ main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) -
 main.tech{padding:0; overflow-x:clip}
 .tech .kicker{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
 .tech h1{font:var(--ts-h1); margin-top:var(--s-16); text-wrap:balance}
-.tech .lead{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-2); max-width:var(--span-8)}
+.tech .lead{margin-top:var(--s-24); font:var(--ts-lead); color:var(--text-1); max-width:var(--span-8)}
 .tech .actions{display:flex; flex-wrap:wrap; gap:var(--s-16); margin-top:var(--s-48)}
 .btn.solid.accent{background:var(--accent); border-color:var(--accent); color:var(--navy)}
 .btn.solid.accent:hover{filter:brightness(1.08)}
@@ -550,7 +559,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .how{list-style:none; margin:var(--s-64) 0 0; padding:0}
 .how i{font:var(--ts-num); font-style:normal; font-variant-numeric:tabular-nums; color:var(--accent)}
 .how h2{margin-top:var(--s-8); font:var(--ts-label); text-wrap:balance}
-.how p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-2)}
+.how p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-1)}
 .how-fig, .pn-fig{position:relative; margin:0}
 .how-fig img, .pn-fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
 
@@ -596,9 +605,20 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .post-meta span::before{content:"·"; margin:0 var(--s-8)}
 .post h2.pt{margin-top:var(--s-12); font:var(--ts-h2); text-wrap:balance}
 .post h3{margin-top:var(--s-48); font:var(--ts-label-l); text-wrap:balance; scroll-margin-top:var(--side-top)}
-.post h4{margin-top:var(--s-32); font:var(--ts-lead-m)}
-.post p, .post li{font:var(--ts-lead); color:var(--text-2)}
-.post p{margin-top:var(--s-16)}
+.post h4{margin-top:var(--s-32); font:var(--ts-body-m)} /* ниже h3 и h3.sub по иерархии: был 20px жирный и спорил с ними */
+/* текст статьи — белый (17 дек 2026): --text-2 — для подписей и списков, шесть экранов им не читаются */
+.post p, .post li{font:var(--ts-body); color:var(--text-1)}
+/* ритм (вариант 2, 17 дек 2026): текст 16px; между абзацами — строка (было полстроки, абзацы сливались).
+   Вступление до первого раздела — крупнее (--ts-lead), класс ставит скрипт читалки. */
+.post p{margin-top:var(--s-24)}
+.post p.lede{font:var(--ts-lead)}
+/* главы: раздел с номером слева (01, 02 — те же, что в «In this article») и линией сверху.
+   Разделы с номером автора («1. Classical ML…») — внутри своей главы, мельче. Собирает скрипт. */
+.ch{display:grid; grid-template-columns:var(--s-48) minmax(0, 1fr); margin-top:var(--s-48); padding-top:var(--s-40); border-top:1px solid var(--line)}
+.ch-n{font:var(--ts-overline); letter-spacing:var(--ls-caps); font-variant-numeric:tabular-nums; color:var(--accent); padding-top:var(--s-12)}
+.ch-b{min-width:0}
+.ch-b > :first-child{margin-top:0}
+.post .ch-b > h3.sub{margin-top:var(--s-40); font:var(--ts-label)}
 .post strong{color:var(--white); font-weight:500}
 .post a{color:var(--white); text-underline-offset:3px}
 .post code{font-size:.9em; padding:0 var(--s-4); border-radius:4px; background:var(--hover); color:var(--white)}
@@ -611,6 +631,10 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 /* одна статья за раз (17 дек 2026): все 13 подряд давали ~110 экранов до подвала.
    Без скриптов статьи идут подряд, как раньше. */
 .js .post{display:none; padding-top:0; border-top:0}
+/* статья на сплошной подложке, как лист (17 дек 2026): паттерн фона под длинным текстом рябил.
+   --navy без прозрачности — фон под текстом ровный. Без скриптов статьи идут без подложки, как раньше. */
+.js .post.cur{padding:var(--s-48); border-radius:var(--r-l); border:1px solid var(--line); background:var(--navy)}
+.js .post-nav{margin-top:var(--s-32); padding-top:0; border-top:0}
 .js .post.cur{display:block}
 .post:focus, .hero h1:focus{outline:none} /* фокус переносится сюда скриптом, рамка не нужна */
 /* под статьёй — соседние по оглавлению: «Previous article» — выше в списке, «Next article» — ниже
@@ -649,7 +673,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .outro::before{content:""; position:absolute; inset:0; z-index:-1; background:rgba(11,30,58,.5)}
 .outro h2, .outro p{text-shadow:var(--text-halo)}
 .outro h2{font:var(--ts-h2)}
-.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-2)}
+.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-1)}
 .outro .actions{justify-content:center}
 
 /* передышка между шагами и дневником (17 дек 2026) — как в About us и Map Builder:
@@ -674,9 +698,14 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .ic-head{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--s-8) var(--s-24)}
 .ic-k{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
 .ic-m{font:var(--ts-small); color:var(--text-3)}
-.post .ic-list{margin:var(--s-12) 0 0; padding:0; list-style:none; columns:2; column-gap:var(--gutter)}
+/* одна колонка (вариант A, 17 дек 2026): глаз идёт сверху вниз. Разделы с номером автора
+   («1. Classical ML…») — части предыдущего раздела: сдвиг и мельче, вложенность видна сразу */
+.post .ic-list{margin:var(--s-12) 0 0; padding:0; list-style:none}
 .post .ic-list li{margin:0; break-inside:avoid; font:var(--ts-body)}
 .post .ic-list a{display:block; padding:var(--s-8) 0; color:var(--text-2); text-decoration:none; transition:color var(--dur-2) var(--ease)}
+.post .ic-list .ic-n{display:inline-block; width:var(--s-32); font:var(--ts-small); font-variant-numeric:tabular-nums; color:var(--accent)}
+.post .ic-list .ic-sub a{padding:var(--s-4) 0 var(--s-4) var(--s-32); font:var(--ts-small); color:var(--text-3)}
+.post .ic-list .ic-sub + li:not(.ic-sub){margin-top:var(--s-4)}
 .post .ic-list a:hover{color:var(--white)}
 .post .ic-list a:focus-visible{outline:var(--focus); outline-offset:2px; border-radius:var(--r-xs)}
 
@@ -713,7 +742,10 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   .toc-head{display:none}
   .toc-head + .toc-y, .toc-y:first-child{margin-top:0}
   .post, .post h3{scroll-margin-top:calc(var(--head) + var(--ctl) + var(--s-32))}
-  .post:first-child, .js .post{padding-top:var(--s-40)}
+  .post:first-child{padding-top:var(--s-40)}
+  .js .posts{padding-top:var(--s-24)}
+  .js .post.cur{padding:var(--s-24)}
+  .ic{padding:var(--s-16)} /* карточка внутри подложки: двойной отступ съедал ширину */
   .post-nav{grid-template-columns:1fr; gap:var(--s-12)}
   .post-nav .older{grid-column:1}
   .post-nav .btn{align-self:stretch; justify-content:center}
@@ -731,7 +763,9 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   .tech .actions .btn{flex:1 1 auto; justify-content:center}
   .br{height:440px}
   .br-cap{bottom:var(--s-48)}
-  .post .ic-list{columns:1}
+  /* главы на телефоне: номер над заголовком, а не в колонке слева */
+  .ch{grid-template-columns:minmax(0, 1fr); margin-top:var(--s-40); padding-top:var(--s-32)}
+  .ch-n{padding:0 0 var(--s-8)}
 }
 
 </style>
@@ -1217,14 +1251,34 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
     var head=document.createElement("div"); head.className="ic-head";
     var k=document.createElement("span"); k.className="ic-k"; k.textContent="In this article";
     var m=document.createElement("span"); m.className="ic-m";
-    m.textContent=it.subs.length+(it.subs.length===1 ? " section" : " sections")+" · "+min+" min read";
     head.append(k, m);
-    var ol=document.createElement("ol"); ol.className="ic-list";
+    var ol=document.createElement("ol"), nTop=0; ol.className="ic-list";
     it.subs.forEach(function(sb){
       var li=document.createElement("li"), a=document.createElement("a");
-      a.href=sb.a.getAttribute("href"); a.textContent=sb.a.textContent; li.append(a); ol.append(li); });
+      /* номер автора в начале («1. …») — часть предыдущего раздела без номера */
+      if(/^\d+\.\s/.test(sb.a.textContent) && ol.lastChild) li.className="ic-sub";
+      else { var n=document.createElement("span"); n.className="ic-n"; n.setAttribute("aria-hidden","true");
+        n.textContent=String(++nTop).padStart(2,"0"); a.append(n); }      a.href=sb.a.getAttribute("href"); a.append(sb.a.textContent); li.append(a); ol.append(li); });
+    /* разделов — столько, сколько глав: пункты с номером автора — части главы */
+    m.textContent=nTop+(nTop===1 ? " section" : " sections")+" · "+min+" min read";
     box.append(head, ol);
     it.post.querySelector(".pt").after(box);
+
+    /* главы: каждый заголовок раздела без номера автора и всё до следующего такого — в .ch.
+       Абзацы до первого раздела — вступление (.lede). */
+    var kids=[].slice.call(it.post.children), ch=null, k=0, intro=true;
+    kids.forEach(function(el){
+      if(el.tagName==="H3"){
+        intro=false;
+        if(/^\d+\.\s/.test(el.textContent) && ch){ el.classList.add("sub"); ch.append(el); return; }
+        ch=document.createElement("section"); ch.className="ch";
+        var n=document.createElement("span"); n.className="ch-n"; n.setAttribute("aria-hidden","true"); n.textContent=String(++k).padStart(2,"0");
+        var b=document.createElement("div"); b.className="ch-b";
+        ch.append(n, b); el.before(ch); b.append(el); ch=b; return;
+      }
+      if(ch) ch.append(el);
+      else if(intro && el.tagName==="P"){ el.classList.add("lede"); intro=false; } /* крупный — только первый абзац */
+    });
   });
 
   var reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
