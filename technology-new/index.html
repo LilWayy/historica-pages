@@ -652,13 +652,46 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-2)}
 .outro .actions{justify-content:center}
 
-/* сборка первого экрана — как в About us */
+/* передышка между шагами и дневником (17 дек 2026) — как в About us и Map Builder:
+   после плотного блока карта во всю ширину и одна строка. Карта — готовый стиль
+   Shaded relief (Map Builder, 1529): в передышках сайта его ещё не было.
+   Строка — черновик, согласовать с командой. */
+.br{position:relative; height:640px; overflow:hidden; display:flex; align-items:center; justify-content:center;
+  -webkit-mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image:linear-gradient(transparent, #000 22%, #000 78%, transparent)}
+.br-img{position:absolute; inset:0; background:url(../map-builder-new/media/style-relief.jpg) center / cover no-repeat; animation:br-zoom 40s var(--ease) infinite alternate}
+@keyframes br-zoom{from{transform:scale(1)} to{transform:scale(1.04)}}
+@media (prefers-reduced-motion: reduce){ .br-img{animation:none} }
+.br::before{content:""; position:absolute; inset:0; z-index:1; background:rgba(11,30,58,.5)} /* то же затемнение, что в About us и Map Builder */
+.br-t{position:relative; z-index:2; padding:0 var(--pad); text-align:center}
+.br-t h2{font:var(--ts-h1); text-wrap:balance; max-width:880px; text-shadow:var(--text-halo)}
+.br-cap{position:absolute; z-index:2; right:var(--pad); bottom:var(--s-80); font:var(--ts-caption); color:var(--text-2)}
+.br + .reader{border-top:0}
+
+/* «In this article» (17 дек 2026): разделы статьи и время чтения — до текста видно, что впереди.
+   Карточка — как шаги первого экрана. Собирает скрипт читалки из подзаголовков статьи. */
+.ic{margin-top:var(--s-32); padding:var(--s-24); border-radius:var(--r-l); border:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.ic-head{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--s-8) var(--s-24)}
+.ic-k{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.ic-m{font:var(--ts-small); color:var(--text-3)}
+.post .ic-list{margin:var(--s-12) 0 0; padding:0; list-style:none; columns:2; column-gap:var(--gutter)}
+.post .ic-list li{margin:0; break-inside:avoid; font:var(--ts-body)}
+.post .ic-list a{display:block; padding:var(--s-8) 0; color:var(--text-2); text-decoration:none; transition:color var(--dur-2) var(--ease)}
+.post .ic-list a:hover{color:var(--white)}
+.post .ic-list a:focus-visible{outline:var(--focus); outline-offset:2px; border-radius:var(--r-xs)}
+
+/* сборка экранов — как в About us и Map Builder: первый экран — при загрузке,
+   остальные — когда верх блока доходит до 65% окна. Части получают .asm-a, блок — .asm, затем .on. */
 .asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out); transition-delay:var(--d, 0ms)}
-.js .asm:not(.on) .asm-a{opacity:0; transform:var(--from)}
+.js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:0; transform:var(--from)} /* финал — сам себе часть */
 .hero-in{--from:translateY(24px)}
 .how{--from:translateY(32px); --d:150ms}
 .hero .actions{--from:translateY(16px); --d:450ms}
-@media (prefers-reduced-motion: reduce){ .asm-a{transition:none} .js .asm:not(.on) .asm-a{opacity:1; transform:none} }
+.br-t{--from:translateY(24px); --d:150ms}
+.side{--from:translateX(-48px)}
+.posts{--from:translateY(40px); --d:150ms}
+.outro{--from:translateY(24px)}
+@media (prefers-reduced-motion: reduce){ .asm-a{transition:none} .js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:1; transform:none} }
 
 /* планшет и телефон: список — кнопкой «Contents» в полосе под шапкой, открывается поверх текста */
 @media (max-width: 1000px){
@@ -684,6 +717,9 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   .post-nav{grid-template-columns:1fr; gap:var(--s-12)}
   .post-nav .older{grid-column:1}
   .post-nav .btn{align-self:stretch; justify-content:center}
+  .br{height:480px}
+  /* полоса «Contents» въезжает сверху, текст — снизу: сбоку на узком экране не к чему */
+  .side{--from:translateY(-16px)}
 }
 @media (max-width: 700px){
   .hero{padding-top:calc(var(--head) + var(--s-32))}
@@ -693,6 +729,9 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   .post p, .post li{font:var(--ts-body)}
   .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
   .tech .actions .btn{flex:1 1 auto; justify-content:center}
+  .br{height:440px}
+  .br-cap{bottom:var(--s-48)}
+  .post .ic-list{columns:1}
 }
 
 </style>
@@ -853,6 +892,14 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
       <a class="btn solid accent" href="https://map.historica.org/">Explore the map</a>
       <a class="btn" href="#oct-2026">Read the latest update</a>
     </div>
+  </section>
+
+  <!-- Передышка, как в About us и Map Builder: после шагов — карта во всю ширину и одна строка.
+       Карта — готовый стиль Shaded relief (Map Builder). Строка — черновик. -->
+  <section class="br" aria-labelledby="br-h">
+    <div class="br-img" role="img" aria-label="Central Europe in 1529 in the Shaded relief map style"></div>
+    <div class="br-t"><h2 id="br-h">From a toy dataset in 2022 to the map you see today</h2></div>
+    <p class="br-cap">Central Europe, 1529 · Shaded relief</p>
   </section>
 
   <!-- 2. Читалка: слева список статей (своя прокрутка, новые сверху, по годам),
@@ -1127,10 +1174,27 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 })();
 </script>
 <script>
-/* первый экран собирается при загрузке — как в About us */
-(function(){ var h=document.querySelector(".tech .hero"); if(!h) return;
-  h.classList.add("asm"); h.querySelectorAll(".hero-in, .how, .actions").forEach(function(el){ el.classList.add("asm-a"); });
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ h.classList.add("on"); }); }); })();
+/* сборка экранов — как в About us и Map Builder: проверка по прокрутке, не IntersectionObserver
+   (он молчит в фоновой вкладке и встроенных просмотрщиках). Первый экран — сразу при загрузке. */
+(function(){
+  var main=document.querySelector("main.tech"); if(!main) return;
+  var parts={".hero":".hero-in, .how, .actions", ".br":".br-t", ".reader":".side, .posts", ".outro":""};
+  var secs=[];
+  Object.keys(parts).forEach(function(k){
+    main.querySelectorAll(":scope > section"+k).forEach(function(sec){
+      sec.classList.add("asm");
+      if(parts[k]) sec.querySelectorAll(parts[k]).forEach(function(el){ el.classList.add("asm-a"); });
+      else sec.classList.add("asm-a");
+      if(k===".hero") requestAnimationFrame(function(){ requestAnimationFrame(function(){ sec.classList.add("on"); }); });
+      else secs.push(sec);
+    });
+  });
+  var left=secs.slice();
+  function check(){ var line=innerHeight*0.65;
+    left=left.filter(function(sec){ if(sec.getBoundingClientRect().top<line){ sec.classList.add("on"); return false; } return true; });
+    if(!left.length){ removeEventListener("scroll", check); removeEventListener("resize", check); } }
+  addEventListener("scroll", check, {passive:true}); addEventListener("resize", check); check();
+})();
 
 /* читалка: какая статья и какой подзаголовок сейчас читаются.
    Проверка по прокрутке, не IntersectionObserver (он молчит в фоновой вкладке). */
@@ -1144,6 +1208,25 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   /* Одна статья за раз (17 дек 2026). Открыта та, на которую ведёт адрес
      (#oct-2026 или подзаголовок внутри неё, #oct-2026-2), иначе — самая свежая.
      Ссылки на статьи не прокручивают страницу к ней, а меняют статью справа. */
+  /* «In this article»: под заголовком статьи — её разделы (те же, что в списке слева)
+     и время чтения (220 слов в минуту). Считаем до вставки карточки, чтобы не посчитать её саму. */
+  items.forEach(function(it){
+    if(!it.subs.length) return;
+    var words=(it.post.textContent.match(/\S+/g) || []).length, min=Math.max(1, Math.round(words/220));
+    var box=document.createElement("nav"); box.className="ic"; box.setAttribute("aria-label", "In this article");
+    var head=document.createElement("div"); head.className="ic-head";
+    var k=document.createElement("span"); k.className="ic-k"; k.textContent="In this article";
+    var m=document.createElement("span"); m.className="ic-m";
+    m.textContent=it.subs.length+(it.subs.length===1 ? " section" : " sections")+" · "+min+" min read";
+    head.append(k, m);
+    var ol=document.createElement("ol"); ol.className="ic-list";
+    it.subs.forEach(function(sb){
+      var li=document.createElement("li"), a=document.createElement("a");
+      a.href=sb.a.getAttribute("href"); a.textContent=sb.a.textContent; li.append(a); ol.append(li); });
+    box.append(head, ol);
+    it.post.querySelector(".pt").after(box);
+  });
+
   var reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   var nav=document.querySelector(".post-nav"), newer=nav.querySelector(".newer"), older=nav.querySelector(".older");
   var shown=null;
