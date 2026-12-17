@@ -1258,7 +1258,8 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
       /* номер автора в начале («1. …») — часть предыдущего раздела без номера */
       if(/^\d+\.\s/.test(sb.a.textContent) && ol.lastChild) li.className="ic-sub";
       else { var n=document.createElement("span"); n.className="ic-n"; n.setAttribute("aria-hidden","true");
-        n.textContent=String(++nTop).padStart(2,"0"); a.append(n); }      a.href=sb.a.getAttribute("href"); a.append(sb.a.textContent); li.append(a); ol.append(li); });
+        n.textContent=String(++nTop).padStart(2,"0"); a.append(n); }
+      a.href=sb.a.getAttribute("href"); a.append(sb.a.textContent); li.append(a); ol.append(li); });
     /* разделов — столько, сколько глав: пункты с номером автора — части главы */
     m.textContent=nTop+(nTop===1 ? " section" : " sections")+" · "+min+" min read";
     box.append(head, ol);
