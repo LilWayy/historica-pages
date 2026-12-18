@@ -396,14 +396,16 @@ a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus
    .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
    уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
    стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
-.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 var(--s-16)}
+/* поля (18 дек 2026): видимые отступы до сердца и после текста равны (~25 px). Поле со стороны значка — 22:
+   внутри значка 20 px своя пустота ~3 px; при 16 слева видно 19, справа 25 — кнопка была кривая */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2))}
 .btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
 .btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
 @media (max-width: 1439px){
   .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
   .head-cta > .btn.donate span{display:none}
 }
-@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 var(--s-16); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2)); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
 /* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
    справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
 @media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
@@ -659,14 +661,14 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
   </a>
   <nav class="nav">
     <a href="https://www.historica.org/blog">Blog</a>
-    <a href="https://www.historica.org/news">News</a>
+    <a href="../news-new/index.html">News</a>
     <a href="../technology-new/index.html">Technology</a>
     <a href="../maps-new/index.html">Maps</a>
     <a href="../map-builder-new/index.html">Map Builder</a>
     <a href="../about-new/index.html">About us</a>
   </nav>
   <div class="head-cta">
-    <a class="btn donate" href="index.html" aria-current="page" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
+    <a class="btn donate" href="index.html" aria-current="page" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 6.3a4.3 4.3 0 0 1 7.5 2.5C19.5 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
     <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
     <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
     <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
@@ -680,7 +682,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
         <hr class="menu-explore">
         <nav aria-label="Site">
           <a href="https://www.historica.org/blog">Blog</a>
-          <a href="https://www.historica.org/news">News</a>
+          <a href="../news-new/index.html">News</a>
           <a href="../technology-new/index.html">Technology</a>
           <a href="../maps-new/index.html">Maps</a>
           <a href="../map-builder-new/index.html">Map Builder</a>
@@ -820,7 +822,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
     </a>
     <nav class="foot-nav">
       <a href="https://www.historica.org/blog">Blog</a>
-      <a href="https://www.historica.org/news">News</a>
+      <a href="../news-new/index.html">News</a>
       <a href="../technology-new/index.html">Technology</a>
       <a href="../maps-new/index.html">Maps</a>
       <a href="../map-builder-new/index.html">Map Builder</a>

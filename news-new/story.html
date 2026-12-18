@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"> <!-- без значка: иначе браузер просит favicon.ico и пишет 404 в консоль -->
+<title>News story | Historica</title>
+<!-- Метка «скрипты работают». Без неё страница показывается неподвижной:
+     просмотрщики в мессенджерах и «Файлах» iPhone скрипты не выполняют,
+     и раньше на их месте был пустой синий экран (4 декабря 2026). -->
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Шрифты как на historica.org: заголовки EB Garamond, текст Roboto (Light — основной) -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Шаблон страницы сайта (site-kit) =====
+   Пустая страница в стиле Maps и Map Builder: шапка, меню, вход, подвал.
+   Новая страница = копия этого файла; своё содержимое — в <main> и в блок
+   «СВОИ СТИЛИ СТРАНИЦЫ» внизу. Общие блоки между метками не правим руками:
+   их пишет design-tokens/sync_tokens.py из design-tokens/shared.css. */
+:root{
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+  --pad: max(32px, calc((100vw - var(--container)) / 2));  /* поле: колонка 1200, не уже 32 */
+  --head: 120px;
+  --screen: 100vh;
+}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)}
+a{color:inherit}
+
+/* ---------- шапка: закреплена, прозрачная с затемнением сверху ---------- */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
+}
+body{letter-spacing:var(--ls-text)}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a{white-space:nowrap}
+/* 17 декабря 2026: в подвале те же пункты, что в шапке (+ Maps, Map Builder) — восемь
+   в ряд между логотипом и иконками уже 1120 не помещались, страница уезжала вбок.
+   Уже 1120 (там же вкладки шапки уходят в бургер) — подвал по центру в три ряда,
+   пункты переносятся; на телефоне столбик, как раньше (@media страницы). */
+@media (max-width: 1119px){
+  .foot-top{grid-template-columns:1fr; justify-items:center}
+  .foot-nav{flex-wrap:wrap; justify-content:center; row-gap:var(--s-12)}
+  .foot-social{justify-content:center}
+}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — ещё и в меню профиля; в шапке — кнопка .donate (блок ниже) */
+.signed-in .head-cta > .btn:not(.solid):not(.donate),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login):not(.donate){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ---------- донат в шапке: всегда на виду (14 декабря 2026) ----------
+   Был в шапке только у гостя и уже 1280 уходил в бургер; с Log in и у вошедшего —
+   только в подвале и в меню профиля. Андрей: донат должен быть сразу. Теперь кнопка
+   .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
+   уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
+   стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
+/* поля (18 дек 2026): видимые отступы до сердца и после текста равны (~25 px). Поле со стороны значка — 22:
+   внутри значка 20 px своя пустота ~3 px; при 16 слева видно 19, справа 25 — кнопка была кривая */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2))}
+.btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+@media (max-width: 1439px){
+  .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+  .head-cta > .btn.donate span{display:none}
+}
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2)); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+/* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
+   справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
+@media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
+@media (min-width: 768px) and (max-width: 1119px){ .signed-in .head-cta > .btn.donate{display:none} }
+@media (max-width: 560px){ .signed-in .head-cta > .btn.donate, .guest-login .head-cta > .btn.donate{display:none} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+
+/* появление шапки */
+@keyframes head-in{from{opacity:0; transform:translateY(-14px)}}
+.js .site-head{animation: head-in var(--dur-5) var(--ease-out) .15s backwards}
+@media (prefers-reduced-motion: reduce){ .js .site-head{animation:none} }
+
+/* ---------- содержимое страницы ----------
+   Отступ сверху — под закреплённую шапку. */
+main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) - 200px)}
+
+/* ---------- подвал: рельеф и зерно поверх --deep ---------- */
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+.site-foot::before, .site-foot::after{content:""; position:absolute; inset:0; pointer-events:none}
+.site-foot::before{background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+.site-foot::after{opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot > *{position:relative; z-index:1}
+
+/* ---------- шапка на узких экранах ----------
+   Уже 1280 «Make a Donation» уходит в меню, уже 1120 — вкладки. */
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid):not(.donate):not(.login){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+@media (max-width: 1000px){ :root{--pad:32px; --head:80px} }
+@media (max-width: 560px){
+  :root{--pad:16px}
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta .btn{padding:0 var(--s-16)}
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))}
+  .menu-panel .btn{padding:0 var(--s-16)}
+
+  /* подвал на телефоне — как на сайте: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{margin-bottom:var(--s-8)}
+  .foot-bottom a{order:-1; font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+
+/* ================= СВОИ СТИЛИ СТРАНИЦЫ ================= */
+/* ---------- Новость (18 декабря 2026) ----------
+   Читалка одной новости по образцу Technology: одна новость за раз, внизу соседние, кнопка «наверх».
+   Новость — на сплошном листе в 8 колонок (вариант «Лист», выбран 18 дек 2026): метка с датой,
+   заголовок EB Garamond, фото в оригинальных цветах во всю ширину листа, текст в одну колонку.
+   Под листом — две соседние: «Newer» слева, «Older» справа (выбрано 18 дек 2026), в карточке
+   сетки News (фото 16:10, метка, заголовок), без кнопки и без наведения.
+   Все 10 новостей в одном файле, какая открыта — решает адрес: story.html#<адрес новости на сайте>.
+   Без адреса — самая свежая. Тексты — с historica.org как есть, картинки — с CDN Webflow. */
+:root{
+  --accent:#E2B867;
+  --colw: calc((var(--container) - 11 * var(--gutter)) / 12);
+  --span-8: calc(8 * var(--colw) + 7 * var(--gutter));
+  --span-6: calc(6 * var(--colw) + 5 * var(--gutter));
+}
+main.story-page{padding:0; overflow-x:clip}
+
+/* фон — рельеф и зерно, как в News, About us и Technology */
+html{background:var(--deep)}
+body{background:transparent}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.08;
+  background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot{background:transparent}
+.site-foot::before, .site-foot::after{display:none}
+
+/* метка с датой — как в сетке News (системная Tag, см. news-new/index.html) */
+.tag{display:inline-flex; align-items:center; height:20px; padding:0.5px calc(var(--s-8) - var(--ls-caps) / 2) 0 var(--s-8); border-radius:var(--r-s);
+  font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-2); background:var(--glass)}
+.date{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--accent)}
+.meta{display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-8) var(--s-12)}
+
+/* картинка: в оригинальных цветах. Значок фонда — целиком с полями, у скриншота Map Builder срезана полоса интерфейса — как в сетке */
+.fig, .cover{position:relative; margin:0; overflow:hidden; background:var(--navy)}
+.fig img, .cover img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
+.fig img.logo, .cover img.logo{object-fit:contain; padding:16%}
+.fig img.top, .cover img.top{object-position:center bottom; transform:scale(1.24); transform-origin:center bottom}
+
+/* 1. новость: колонка в 8 колонок по центру, над листом — возврат к списку */
+.read{padding:calc(var(--head) + var(--s-32)) var(--pad) 0}
+.read > *{max-width:var(--span-8); margin-left:auto; margin-right:auto}
+.back{margin-bottom:var(--s-24)}
+/* «← All news» — кнопка со значком, как Donate в шапке (18 дек 2026): стрелка — SVG, поле со стороны
+   значка 22, с другой 24: у значка внутри своя пустота ~3 px, видимые отступы равны (~25). Символ «←» — тонкая линия ниже заглавных, слева поле казалось шире */
+.back .btn{gap:var(--s-8); padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2))}
+.back .btn svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.back .btn svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+
+/* лист — как статья Technology: --navy без прозрачности, фон под текстом ровный.
+   Без скриптов новости идут подряд, каждая на своём листе. */
+.story{padding:var(--s-48); border-radius:var(--r-l); border:1px solid var(--line); background:var(--navy)}
+.story + .story{margin-top:var(--s-32)}
+.js .story{display:none}
+.js .story.cur{display:block}
+.story h1.st{margin-top:var(--s-16); font:var(--ts-h2); text-wrap:balance}
+.story h1.st:focus{outline:none} /* фокус переносится сюда скриптом, рамка не нужна */
+/* фото — во всю ширину листа (поля листа уходят), 16:9; рамка отделяет значок фонда от листа того же цвета */
+.story .cover{aspect-ratio:16/9; margin:var(--s-32) calc(-1 * var(--s-48)) 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--deep)}
+/* текст — белый, 16px, между абзацами строка — как в Technology. Первый абзац после фото — вводка, крупнее */
+.story p, .story li{font:var(--ts-body); color:var(--text-1)}
+.story p{margin-top:var(--s-24)}
+.story .cover + p{margin-top:var(--s-32)}
+/* вводка (вариант B, 18 дек 2026) — краткое описание новости из списка на сайте, под заголовком */
+.story .dek{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-1)}
+/* время чтения — после даты, через точку, как в статьях Technology. Считано по тексту, 220 слов в минуту
+   (на сайте цифры вручную и завышены: у NVIDIA 3 мин на 150 слов) */
+.meta .rt{font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-3)}
+.meta .rt::before{content:"·"; margin-right:var(--s-12)}
+.story h2{margin-top:var(--s-48); font:var(--ts-label-l); text-wrap:balance}
+.story h3{margin-top:var(--s-32); font:var(--ts-label); text-wrap:balance}
+.story strong{color:var(--white); font-weight:500}
+.story a{color:var(--white); text-underline-offset:3px}
+.story ul, .story ol{margin-top:var(--s-12); padding-left:var(--s-24)}
+.story li + li{margin-top:var(--s-8)}
+.story figure:not(.cover){margin:var(--s-32) 0 0}
+.story figure:not(.cover) img{display:block; max-width:100%; height:auto; margin:0 auto; border-radius:var(--r-m); border:1px solid var(--line); background:var(--deep)}
+.story figcaption{margin-top:var(--s-12); font:var(--ts-caption); color:var(--text-2); text-align:center}
+.story figure.video{position:relative; aspect-ratio:16/9; border-radius:var(--r-m); overflow:hidden; border:1px solid var(--line); background:var(--deep)}
+.story figure.video iframe{position:absolute; inset:0; width:100%; height:100%; border:0}
+
+/* «Share this news» — в конце текста: делятся, когда дочитали. Круглые кнопки — .btn в виде кружка,
+   как свёрнутый Donate в шапке; значки — те же, что в подвале. Ссылки ведут на адрес новости на сайте */
+.share{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--s-16); margin-top:var(--s-48); padding-top:var(--s-24); border-top:1px solid var(--line)}
+.share-k{font:var(--ts-small); color:var(--text-2)}
+.share-l{display:flex; gap:var(--s-12)}
+.share .btn{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+.share .btn svg{width:var(--icon-s); height:var(--icon-s)}
+.story .share a{text-decoration:none}
+
+/* подписка (вариант B, 18 дек 2026) — как на сайте после текста. Карточка — как «In this article» в Technology,
+   поле — как в окне входа. Есть ли рассылка на самом деле — спросить команду; тексты — черновик */
+.sub{margin-top:var(--s-32); padding:var(--s-32); border-radius:var(--r-l); border:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.sub h2{font:var(--ts-label-l); text-wrap:balance}
+.sub > p{margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+.sub form{display:flex; gap:var(--s-12); margin-top:var(--s-24)}
+.sub input{flex:1; min-width:0; height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none}
+.sub input::placeholder{color:var(--text-3)}
+.sub input:hover{border-color:var(--stroke)}
+.sub input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.sub input[aria-invalid="true"]{border-color:var(--white)}
+.sub .btn{flex:none}
+.sub form[hidden]{display:none}
+.sub .btn.busy{opacity:var(--o-off); pointer-events:none}
+/* ошибка — белая с «!», как в окне входа: красный только у маркера, метки и звёздочки */
+.sub .err{display:flex; gap:var(--s-8); align-items:flex-start; margin-top:var(--s-12); font:var(--ts-small); color:var(--white)}
+.sub .err[hidden]{display:none}
+.sub .err::before{content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center}
+.sub .note{margin-top:var(--s-12); font:var(--ts-small); color:var(--text-3)}
+.sub .done{margin-top:var(--s-24); font:var(--ts-body-m); color:var(--white)}
+.sub .done[hidden]{display:none}
+
+/* 2. соседние новости — карточка сетки News: фото 16:10, метка с датой, заголовок.
+   Без кнопки и без наведения; над карточкой — куда ведёт. Ссылки ставит скрипт. */
+.nbr{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--s-48) var(--gutter); margin-top:var(--s-48)}
+.nbr[hidden]{display:none}
+.nbr > a{display:flex; flex-direction:column; min-width:0; color:var(--white); text-decoration:none}
+.nbr > a[hidden]{display:none}
+.nbr > a:focus-visible{outline:var(--focus); outline-offset:4px; border-radius:var(--r-s)}
+.nbr .older{grid-column:2}
+.nb-k{margin-bottom:var(--s-12); font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-3)}
+.nbr .fig{aspect-ratio:16/10; border-radius:var(--r-l)}
+.nbr .meta{margin-top:var(--s-16)}
+.nbr .h{margin-top:var(--s-8); font:var(--ts-label-l); text-wrap:balance}
+
+/* кнопка «наверх» — как в Technology: появляется, когда первый экран ушёл из вида */
+.to-top{position:fixed; right:var(--pad); bottom:var(--s-24); z-index:20; width:var(--ctl); height:var(--ctl); display:grid; place-items:center;
+  border-radius:var(--r-round); border:1px solid var(--glass-stroke); color:var(--white); cursor:pointer; box-shadow:var(--shadow-s);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  transition:opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), visibility 0s var(--dur-2)}
+.to-top:not(.on){opacity:0; visibility:hidden; transform:translateY(8px)}
+.to-top.on{transition-delay:0s}
+.to-top:hover{background:var(--navy)}
+.to-top:focus-visible{outline:var(--focus); outline-offset:2px}
+.to-top svg{width:var(--icon-s); height:var(--icon-s)}
+
+/* 3. финал — как в News, About us и Technology */
+.outro{position:relative; overflow:hidden; isolation:isolate; margin:var(--s-80) var(--pad); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
+  background:rgba(18,44,81,0.8); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.outro-map{position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover}
+.outro::before{content:""; position:absolute; inset:0; z-index:-1; background:rgba(11,30,58,.5)}
+.outro h2, .outro p{text-shadow:var(--text-halo)}
+.outro h2{font:var(--ts-h2)}
+.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-1)}
+.outro .actions{display:flex; justify-content:center; margin-top:var(--s-40)}
+
+/* сборка экранов — как в News: новость — при загрузке, соседние и финал — при прокрутке */
+.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out); transition-delay:var(--d, 0ms)}
+.js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:0; transform:var(--from)}
+.back{--from:translateY(16px)}
+.stories{--from:translateY(32px); --d:120ms}
+.sub{--from:translateY(24px)}
+.nbr > *{--from:translateY(40px)}
+.nbr > .older{--d:120ms}
+.outro{--from:translateY(24px)}
+@media (prefers-reduced-motion: reduce){
+  .asm-a{transition:none} .js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:1; transform:none}
+}
+
+/* телефон: поля листа меньше, соседние — одна под другой */
+@media (max-width: 700px){
+  .read{padding-top:calc(var(--head) + var(--s-16))}
+  .back{margin-bottom:var(--s-16)}
+  .story{padding:var(--s-24)}
+  .story .cover{margin:var(--s-24) calc(-1 * var(--s-24)) 0}
+  .story .cover + p{margin-top:var(--s-24)}
+  .story h2{margin-top:var(--s-40); font:var(--ts-label)}
+  .story h3{font:var(--ts-label-s)}
+  .nbr{grid-template-columns:minmax(0, 1fr); gap:var(--s-40); margin-top:var(--s-40)}
+  .sub{padding:var(--s-24)}
+  .sub form{flex-direction:column}
+  .sub input{flex:none} /* в колонке flex:1 сжимал поле по высоте */
+  .sub .btn{justify-content:center}
+  .nbr .older{grid-column:1}
+  .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
+}
+
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="https://www.historica.org/blog">Blog</a>
+    <a href="index.html" aria-current="true" class="on">News</a>
+    <a href="../technology-new/index.html">Technology</a>
+    <a href="../maps-new/index.html">Maps</a>
+    <a href="../map-builder-new/index.html">Map Builder</a>
+    <a href="../about-new/index.html">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn donate" href="../donations-new/index.html" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 6.3a4.3 4.3 0 0 1 7.5 2.5C19.5 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="https://www.historica.org/blog">Blog</a>
+          <a href="index.html" aria-current="true" class="on">News</a>
+          <a href="../technology-new/index.html">Technology</a>
+          <a href="../maps-new/index.html">Maps</a>
+          <a href="../map-builder-new/index.html">Map Builder</a>
+          <a href="../about-new/index.html">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="../donations-new/index.html">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="../donations-new/index.html">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+<main class="story-page">
+  <!-- 1. Новость. Все 10 — в одном файле, открыта та, на которую ведёт адрес (story.html#nvidia-inception-historica),
+       без адреса — самая свежая. Порядок — от новой к старой, как в сетке News: по нему скрипт ставит соседние. -->
+  <section class="read" aria-label="News story">
+    <div class="back"><a class="btn" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>All news</a></div>
+    <div class="stories">
+      <article class="story" data-slug="future-map-updates-november-2026" aria-labelledby="future-map-updates-november-2026-h">
+        <div class="meta"><span class="tag">Plans</span><span class="date">November 24, 2026</span><span class="rt">2 min read</span></div>
+        <h1 class="st" id="future-map-updates-november-2026-h">Future Plans: New Historical Map Layers &amp; Upcoming Improvements</h1>
+        <p class="dek">A preview of Historica's upcoming map layers, including epidemics, languages, and religions, alongside regional updates and improvements to the Map Builder.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6b05a629f0fe2a49f220b231_Map_1000_1(2).jpg" alt="Historical map around the year 1000"></figure>
+        <p>Historica continues to expand its <a href="https://map.historica.org/">historical mapping project</a>, with new thematic layers in development, upcoming regional map updates, and improvements to the technology behind the platform.</p>
+        <p>While we continue updating our main <strong>Geopolitical Entities</strong> maps and improving regional coverage, we&#x27;re also making progress on several new types of historical maps. These additions will help users explore different aspects of human history, from the spread of diseases to the development of languages and religions.</p>
+        <p>Here&#x27;s a closer look at what&#x27;s currently planned.</p>
+        <h2>1. Epidemic Maps</h2>
+        <p>We&#x27;re planning a new collection of maps dedicated to major epidemics throughout human history. These maps will illustrate the geographical spread of major outbreaks, helping users explore how diseases affected different regions and populations over time.</p>
+        <figure><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6b05a73eea596de63a4e79b8_Map_1348_1(1).jpg" alt="Black Death 1348 Map" loading="lazy"><figcaption>Black Death 1348 Map</figcaption></figure>
+        <h2>2. Language Maps</h2>
+        <p>We are planning two complementary types of language maps:</p>
+        <ul><li><strong>Major Languages:</strong> Maps showing the geographical distribution of the world&#x27;s most widespread languages, such as Latin.</li><li><strong>Combined Language Maps:</strong> Maps showing regions where two languages were widespread or coexisted, such as Latin and Gaulish.</li></ul>
+        <p>Both sets are planned to cover an extensive historical timeframe, from <strong>4000 BC to 2000 AD</strong>.</p>
+        <h2>3. Religion Maps</h2>
+        <p>Religion maps are also in development. Following a similar approach to the language maps, we plan to create several sets covering major religions, smaller religious branches, and regions where different religious traditions coexisted.</p>
+        <h2>Upcoming Geopolitical Map Updates</h2>
+        <p>Alongside these new thematic layers, we&#x27;re continuing to improve our main geopolitical maps.</p>
+        <p>The next major regional updates will focus on <strong>the Americas and Australia</strong>. As with our recent work on Africa and Eurasia, these updates will focus on historical accuracy, geographical detail, and improvements to the underlying datasets.</p>
+        <h2>Core Map Builder Optimization</h2>
+        <p>Another important area of development is the optimization of our core map-building engine.</p>
+        <p>As our datasets grow and the project expands, we need a system capable of processing increasingly large amounts of historical and geographical information efficiently.</p>
+        <p>So far, our optimization work has delivered promising results:</p>
+        <ul><li><strong>Nearly 2x faster map generation.</strong></li><li><strong>Nearly 2x lower memory consumption.</strong></li></ul>
+        <p>These improvements will make it easier to process larger datasets, develop more complex map layers, and accelerate future updates.</p>
+        <h2>Expanding the Scope of Historical Mapping</h2>
+        <p>Our goal is to expand Historica beyond traditional geopolitical maps and provide a broader picture of human history, culture, and civilization.</p>
+        <p>New thematic layers, improved regional maps, and ongoing technical development will all contribute to this goal.</p>
+        <p>There is still plenty of work ahead, but we&#x27;re looking forward to sharing more details as development progresses.</p>
+        <p><strong>Stay tuned for more Historica updates!</strong></p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffuture-map-updates-november-2026&amp;text=Future%20Plans%3A%20New%20Historical%20Map%20Layers%20%26%20Upcoming%20Improvements" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffuture-map-updates-november-2026" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffuture-map-updates-november-2026" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="nvidia-inception-historica" aria-labelledby="nvidia-inception-historica-h">
+        <div class="meta"><span class="tag">Partners</span><span class="date">November 2, 2026</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="nvidia-inception-historica-h">Historica Joins the NVIDIA Inception Program to Advance Map Technology</h1>
+        <p class="dek">Historica has joined the NVIDIA Inception program, gaining access to NVIDIA’s technology ecosystem to expand its research and advance its map technology.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6ae8929803928d1055352ea6_photo_2026-11-02%2016.42.06.jpeg" alt="Historica and NVIDIA Inception Program logos"></figure>
+        <p>Historica has joined the NVIDIA Inception program, which supports startups developing innovative technologies.</p>
+        <p>Membership gives Historica access to NVIDIA’s technology ecosystem, including developer resources, technical training, and opportunities to use advanced computing for research and development.</p>
+        <p>As part of its ongoing work to improve map quality, Historica will use available NVIDIA resources and models to expand its research capabilities, run experiments on larger datasets, and explore new approaches to map generation and refinement.</p>
+        <p>These resources will make it possible to study more computationally intensive methods and evaluate new techniques, helping advance Historica’s mapping technology.</p>
+        <p>Joining NVIDIA Inception is an important milestone in Historica’s development, strengthening its R&amp;D capabilities and accelerating technological progress.</p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fnvidia-inception-historica&amp;text=Historica%20Joins%20the%20NVIDIA%20Inception%20Program%20to%20Advance%20Map%20Technology" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fnvidia-inception-historica" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fnvidia-inception-historica" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-map-builder-beta" aria-labelledby="historica-map-builder-beta-h">
+        <div class="meta"><span class="tag">Product</span><span class="date">March 18, 2026</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="historica-map-builder-beta-h">Explore Historica’s Map Builder – Closed Beta for Researchers</h1>
+        <p class="dek">Map Builder is Historica’s new tool for creating custom historical maps — now in closed beta. Combine your sources with editable borders, cities, and timelines to explore and present history with precision.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/69c3d589e1ed9f14079f3e04_Screenshot%202026-03-25%20at%2018.56.09.png" alt="Map Builder interface" class="top"></figure>
+        <p>The Historica team is excited to introduce Map Builder, a powerful new tool for creating custom historical maps. We’re inviting a select group of professional testers to explore it in our closed beta. 🛠️</p>
+        <p>Whether you’re an academic researcher, a teacher preparing educational materials, or a history enthusiast, Map Builder gives you the flexibility to explore historical geography in depth and craft your version of history. </p>
+        <h2>What is Map Builder?</h2>
+        <p>Map Builder lets you create historical maps by combining Historica’s data with your sources. It gives you full control over your maps, making it ideal for researchers, educators, and history enthusiasts alike. 📚</p>
+        <h3>With Map Builder, you can:</h3>
+        <ol><li>Focus on a specific geographic area for research or presentations.</li><li>Edit country names and borders to match historical realities or explore hypothetical scenarios.</li><li>Add, modify, or remove cities for different time periods.</li><li>Customize political and geographic features to fit your project.</li><li>Build your own historical timelines and interpretations to show how regions could have evolved.</li></ol>
+        <p>We’re now inviting researchers with a Master’s or PhD in Digital Humanities, History, or a related field to join our closed beta.  🎓 If you’d like to participate, email us at <a href="mailto:info@historica.org">info@historica.org</a>.  </p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-map-builder-beta&amp;text=Explore%20Historica%E2%80%99s%20Map%20Builder%20%E2%80%93%20Closed%20Beta%20for%20Researchers" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-map-builder-beta" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-map-builder-beta" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-ai-historical-mapping-cambridge" aria-labelledby="historica-ai-historical-mapping-cambridge-h">
+        <div class="meta"><span class="tag">Events</span><span class="date">December 4, 2025</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="historica-ai-historical-mapping-cambridge-h">The Historica Team Presented AI-Powered Historical Map at the University of Cambridge</h1>
+        <p class="dek">Historica participated in an academic seminar at the University of Cambridge, presenting its AI-powered approach to modelling historical processes and mapping the evolution of state borders from the 11th century to the present.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6932e6e05f4cb8b9249f4ff2_photo_2025-12-05%2021.08.57.jpeg" alt="Historica team at the University of Cambridge"></figure>
+        <p>On 2 December, the Historica team took part in an academic seminar at the University of Cambridge, presenting the project’s vision and technological approach to modeling human history through artificial intelligence.</p>
+        <p>During the seminar, the team demonstrated an AI-assisted interactive map illustrating the evolution of state borders from the 11th century CE to the present day and outlined the methodology used in the construction and verification of historical maps.</p>
+        <p>As part of the event, the Rt Hon Charles Clarke, Strand-Leader for the Baltic Programme at the Centre for Geopolitics, participated in a discussion with the Historica leadership team—Dr. Alexander Tsikhilov, Project Director, Fedor Ragin, Member of the Board, Strategist, and Mr Nikita Balabanov, AI Specialist and Chief Technology Officer of the Historica.org project—addressing the broader implications of AI for historical research and geopolitical analysis.</p>
+        <p>Watch the video from the seminar here:</p>
+        <figure class="video"><iframe src="https://www.youtube.com/embed/p7tiLWEDMAY" title="Historica.org Seminar" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></figure>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-ai-historical-mapping-cambridge&amp;text=The%20Historica%20Team%20Presented%20AI-Powered%20Historical%20Map%20at%20the%20University%20of%20Cambridge" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-ai-historical-mapping-cambridge" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-ai-historical-mapping-cambridge" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-2024-highlights" aria-labelledby="historica-2024-highlights-h">
+        <div class="meta"><span class="tag">Year in review</span><span class="date">December 25, 2024</span><span class="rt">2 min read</span></div>
+        <h1 class="st" id="historica-2024-highlights-h">Historica 2024 Highlights</h1>
+        <p class="dek">Reflecting on a successful 2024, Historica has seen significant growth, including a larger community, new voices, and a surge in readers. Looking ahead to 2025, we remain focused on cultivating a vibrant community dedicated to AI in historical research. Thank you for being a part of our journey!</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/676d3046744bf2c7bbce45be_Screenshot%202024-12-25%20at%205.26.00.jpg" alt="Historica in 2024"></figure>
+        <p>Thank You for Being Part of Historica&#x27;s Journey! As we look to 2024, we are grateful for the incredible support and enthusiasm that has fueled our growth.</p>
+        <h2>Historica&#x27;s Technological Results</h2>
+        <p><strong>During the initial half of the year, </strong>we<a href="../technology-new/index.html"> conducted a study on using large language models (LLMs) to annotate historical data</a>. Inspired by a model from the University of Barcelona, ​​LLMs outperformed traditional natural language processing tools like spaCy and NLTK in accuracy and efficiency. We tested models including GPT-4o and GPT-3.5-turbo-instruct, which performed the best, while models like Llama-3 and Phi-3 showed potential but lacked consistency.</p>
+        <p><strong>In July 2024</strong>, we introduced a new method, using an ETL pipeline to transform unstructured historical texts into structured data. By categorizing data into Topography (UT), Stratigraphy (US), and Actors (AC) and storing it in an Amazon Neptune graph database, this system enabled natural language querying of historical data. Future plans aim to expand the ontology and improve model accuracy.</p>
+        <p><strong>In October 2024</strong>, we advanced AI-driven historical mapping, integrating LLMs with a geospatial database engine to visualize historical changes. An LLM-based ETL pipeline mapped historical events into a PostGIS database while combining LLMs with computer vision models to address challenges like LLM hallucinations and visual data limitations. A new web app is in development, allowing users to explore dynamic visualizations of shifting borders and historical insights.</p>
+        <h2>Historica’s Achievements</h2>
+        <p>In 2024, our community grew significantly, with over <strong>5,000 regular readers</strong> following our blog and project updates, reflecting our growing influence and reach. We welcomed<strong> 22 new bloggers</strong> to our platform, enriching our content with diverse perspectives and experiences. Our user base skyrocketed to <strong>27,000 users</strong>, an impressive five-fold increase over the previous year, demonstrating the vibrant community and broad interest in our initiatives.</p>
+        <h2>Historica&#x27;s Goals for 2025</h2>
+        <p>Our goal for the coming year is to continue to cultivate a vibrant and inclusive community dedicated to advancing the understanding and application of AI in historical research and education. We aim to attract talented authors who can share cutting-edge ideas, practical applications, and fresh perspectives, as well as new readers.</p>
+        <p>The Historica blog continues to be a hub for knowledge exchange among the foremost practitioners in the field. We aim to create a hub where enthusiasts, scholars, and educators can explore the transformative potential of AI to unlock historical narratives and revolutionize teaching.</p>
+        <p>Thank you for being an essential part of Historica&#x27;s story—we look forward to achieving even greater milestones with you in the coming year!</p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-2024-highlights&amp;text=Historica%202024%20Highlights" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-2024-highlights" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-2024-highlights" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="fullstack-engineer-python-javascript" aria-labelledby="fullstack-engineer-python-javascript-h">
+        <div class="meta"><span class="tag">Careers</span><span class="date">August 14, 2024</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="fullstack-engineer-python-javascript-h">We are looking for Fullstack Engineer (Python, JavaScript)</h1>
+        <p class="dek">Join our team to bring history to life with cutting-edge technology! We're seeking a Fullstack Engineer to help launch our innovative web app, merging interactive maps with historical sources</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66bf147de58f4eb770ab6e4a_66bca13a300144ae22d3c4d5_fullstack%20developer.jpg" alt="Fullstack engineer vacancy"></figure>
+        <p>We are developing an innovative web application that combines interactive historical maps with a comprehensive aggregator of historical sources, including texts, maps, and datasets. Our mission is to provide users with an engaging platform to explore history in a format that suits their needs. We are currently conducting research with historians and other experts to better understand user needs, and we are looking for an experienced Fullstack Engineer to join our team and help bring our MVP from prototype to production.</p>
+        <p><strong>Experience:</strong> 3+ years</p>
+        <p><strong>Job type:</strong> FULL/PART-TIME</p>
+        <p><strong>Location:</strong> Cyprus/Remote.</p>
+        <p><strong>Requirements:</strong></p>
+        <ul><li>3+ years of commercial experience with Python (FastAPI/Flask/Django);</li><li>Strong experience with JavaScript and frontend frameworks (Vue.js/React);</li><li>Proficiency in RESTful API development and integration;</li><li>Experience working with databases (PostgreSQL, MongoDB, etc.);</li><li>Solid understanding of AWS or other cloud providers;</li><li>Experience with microservices architecture;</li><li>Familiarity with CI/CD pipelines;</li><li>Proficiency in English and Russian.</li></ul>
+        <p><strong>Nice to have:</strong></p>
+        <ul><li>Experience in GIS development, including working with mapping libraries (e.g., Leaflet, GeoDjango, PostGIS);</li><li>Experience with cloud platforms (AWS, Google Cloud, Azure);</li><li>Experience in Data Engineering, including ETL pipeline design and implementation.</li></ul>
+        <p><strong>Responsibilities:</strong></p>
+        <ul><li>Develop and maintain the backend using Python (FastAPI, Flask, or Django);</li><li>Build and integrate interactive historical maps using Python/JavaScript and GIS libraries;</li><li>Design and implement RESTful APIs for data integration;</li><li>Manage and deploy infrastructure on AWS;</li><li>Troubleshoot and resolve issues as they arise.</li></ul>
+        <p>Please send your CV to <a href="https://t.me/aserbinova" target="_blank" rel="noopener">t.me/aserbinova</a></p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffullstack-engineer-python-javascript&amp;text=We%20are%20looking%20for%20Fullstack%20Engineer%20%28Python%2C%20JavaScript%29" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffullstack-engineer-python-javascript" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Ffullstack-engineer-python-javascript" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="european-parliament-approves-the-ai-act" aria-labelledby="european-parliament-approves-the-ai-act-h">
+        <div class="meta"><span class="tag">Industry</span><span class="date">March 18, 2024</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="european-parliament-approves-the-ai-act-h">European Parliament Approves the AI Act</h1>
+        <p class="dek">The European Parliament's approval of the Artificial Intelligence Act is a landmark in EU regulation, aiming to protect rights while fostering innovation. Prohibiting certain AI applications and regulating biometric identification, it sets ethical standards, though implementation challenges remain.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66192ffaa0089175a159968f_EP_Strasbourg_hemicycle_l-gal.jpg" alt="European Parliament hemicycle in Strasbourg"></figure>
+        <p>On March 13, 2024 Parliament approved the <a href="https://www.europarl.europa.eu/doceo/document/A-9-2023-0188-AM-808-808_EN.pdf" target="_blank" rel="noopener">Artificial Intelligence Act</a> that ensures safety and compliance with fundamental rights, while boosting innovation. The AI Act will introduce comprehensive rules governing the use of artificial intelligence in the EU, making it the first major economic bloc to regulate the technology.</p>
+        <p>The European Council is expected to formally approve the final text in April 2024. The law will then be published in the Official Journal of the EU and will come into force 20 days after publication. The project aims to protect fundamental rights, democracy, the rule of law and environmental sustainability from high-risk artificial intelligence, while also stimulating innovation and establishing Europe as a leader in this field. </p>
+        <p>The Act encompasses crucial measures such as prohibiting specific AI applications that pose risks to citizens&#x27; rights, imposing constraints on law enforcement&#x27;s utilization of biometric identification, and imposing obligations on high-risk AI systems to mitigate potential harm. Additionally, transparency mandates for AI models and initiatives to foster innovation, particularly among SMEs, are highlighted within the Act.</p>
+        <p>The Act&#x27;s approval marks a significant milestone in addressing the evolving challenges and opportunities presented by artificial intelligence.</p>
+        <p><a href="../technology-new/index.html">Historica </a>sees the recent approval of the Artificial Intelligence Act by the European Parliament as a key moment. This legislation can strike a balance between innovation and the protection of fundamental rights, drawing on historical lessons from technology regulation. By addressing issues such as privacy and transparency, it sets a global standard for ethical AI practice. However, implementation and enforcement challenges remain. </p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Feuropean-parliament-approves-the-ai-act&amp;text=European%20Parliament%20Approves%20the%20AI%20Act" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Feuropean-parliament-approves-the-ai-act" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Feuropean-parliament-approves-the-ai-act" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-foundation-significant-organization-in-estonia" aria-labelledby="historica-foundation-significant-organization-in-estonia-h">
+        <div class="meta"><span class="tag">Foundation</span><span class="date">January 24, 2024</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="historica-foundation-significant-organization-in-estonia-h">Historica Foundation Receives Official Recognition as a Socially Significant Organization in Estonia</h1>
+        <p class="dek">Historica Foundation is officially recognized as a socially significant organization in Estonia.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65b117ba5de2e4114f3f62ed_Tallinna_vanalinn_2015%20(1)%20(1).jpg" alt="Tallinn old town"></figure>
+        <p>We are delighted to inform you that Historica Foundation is officially included in the register of socially significant organizations in Estonia starting from 1 February 2024. </p>
+        <p>We are grateful for the support that has brought us to this juncture. We extend our heartfelt appreciation to everyone.Let us collectively persist in our mission to contribute positively to society and foster lasting change.</p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-significant-organization-in-estonia&amp;text=Historica%20Foundation%20Receives%20Official%20Recognition%20as%20a%20Socially%20Significant%20Organization%20in%20Estonia" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-significant-organization-in-estonia" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-significant-organization-in-estonia" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-foundation-attains-eu-intellectual-property-recognition" aria-labelledby="historica-foundation-attains-eu-intellectual-property-recognition-h">
+        <div class="meta"><span class="tag">Foundation</span><span class="date">January 23, 2024</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="historica-foundation-attains-eu-intellectual-property-recognition-h">Historica Foundation Attains EU Intellectual Property Recognition</h1>
+        <p class="dek">Historica proudly secures EU Intellectual Property Office registration, reaffirming our commitment to education and cultural enrichment.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65ba5e119b41159c3b27e827_historica-icon.png" alt="Historica Foundation logo" class="logo"></figure>
+        <p>We are proud to announce that Historica has received a Certificate of Registration from the European Union Intellectual Property Office. The corresponding entries have been recorded in the Register of European Union trademarks. Officially, this document entered into force on January 23, 2024.</p>
+        <p>This official recognition signifies our unwavering commitment to education and cultural enrichment, now officially recognized in the EU. </p>
+        <p>With this certificate, the Historica Foundation is more inspired than ever to continue its mission of making a positive impact through innovative educational and cultural initiatives. Stay tuned as we continue our journey towards lasting change!</p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-attains-eu-intellectual-property-recognition&amp;text=Historica%20Foundation%20Attains%20EU%20Intellectual%20Property%20Recognition" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-attains-eu-intellectual-property-recognition" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-foundation-attains-eu-intellectual-property-recognition" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+      <article class="story" data-slug="historica-seminar-in-university-of-cambridge" aria-labelledby="historica-seminar-in-university-of-cambridge-h">
+        <div class="meta"><span class="tag">Events</span><span class="date">December 14, 2023</span><span class="rt">1 min read</span></div>
+        <h1 class="st" id="historica-seminar-in-university-of-cambridge-h">Historica’s Seminar at the University of Cambridge</h1>
+        <p class="dek">On 30 November, the Historica team comprising Alexander Tsikhilov, Fedor Ragin, Mikhail Tsikhilov and Anastasia Serbinova led a seminar at the University of Cambridge and shared Historica Foundation's project ideas with the local academic community.</p>
+        <figure class="cover"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/657b200d8d19761e726ddb79_historica_cambridge.jpg" alt="Historica seminar at the University of Cambridge"></figure>
+        <p>On 30 November, <a href="../about-new/index.html">the Historica team</a> comprising Alexander Tsikhilov, Fedor Ragin, Mikhail Tsikhilov and Anastasia Serbinova led a seminar at the <a target="_blank" rel="noopener" href="https://www.cam.ac.uk/">University of Cambridge</a> and shared <a href="../technology-new/index.html">Historica Foundation&#x27;s project ideas </a>with the local academic community. Collaborating with PhD students and professors, the team shared visionary project ideas revolving around the Digital Footprint of Human History.</p>
+        <p>This seminar attracted a diverse audience, including representatives from <a target="_blank" rel="noopener" href="https://www.cdh.cam.ac.uk/">Cambridge Digital Humanities</a>, reflecting the interdisciplinary nature of the discussions. Coordinated by the <a target="_blank" rel="noopener" href="https://www.cfg.polis.cam.ac.uk/">University of Cambridge&#x27;s Center for Geopolitics</a>, this event served as a bridge between academia and innovation, facilitating a dynamic exchange of ideas.</p>
+        <p>Historica&#x27;s mission, in turn, aims to serve science, education, culture, and entertainment. Historica&#x27;s commitment to this vision is unwavering as they seek to contribute to a deeper understanding of our collective past. For a closer look at Historica&#x27;s groundbreaking ideas, find the link to our presentation below.</p>
+        <div class="share"><span class="share-k">Share this news</span><span class="share-l">
+          <a class="btn" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-seminar-in-university-of-cambridge&amp;text=Historica%E2%80%99s%20Seminar%20at%20the%20University%20of%20Cambridge" target="_blank" rel="noopener" aria-label="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+          <a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-seminar-in-university-of-cambridge" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+          <a class="btn" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.historica.org%2Fnews%2Fhistorica-seminar-in-university-of-cambridge" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+        </span></div>
+      </article>
+    </div>
+    <!-- Подписка — как на сайте; сервера нет: верная почта показывает «спасибо» -->
+    <section class="sub" aria-labelledby="sub-h">
+      <h2 id="sub-h">Don’t miss out on the latest news</h2>
+      <p>Launches, partnerships and new maps — one short email when something happens.</p>
+      <form novalidate>
+        <input type="email" name="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" required>
+        <button class="btn solid" type="submit">Subscribe</button>
+      </form>
+      <p class="err" role="alert" hidden></p>
+      <p class="note">No spam. Unsubscribe in one click.</p>
+      <p class="done" role="status" hidden>Thanks! We’ll write when there’s news.</p>
+    </section>
+    <!-- 2. Соседние новости — карточка сетки News; ссылки, фото и тексты ставит скрипт -->
+    <nav class="nbr" aria-label="More news" hidden>
+      <a class="newer" href="#"><span class="nb-k">← Newer</span><span class="fig"><img alt="" loading="lazy"></span><span class="meta"><span class="tag"></span><span class="date"></span></span><span class="h"></span></a>
+      <a class="older" href="#"><span class="nb-k">Older →</span><span class="fig"><img alt="" loading="lazy"></span><span class="meta"><span class="tag"></span><span class="date"></span></span><span class="h"></span></a>
+    </nav>
+  </section>
+
+  <button class="to-top" type="button" aria-label="Back to top">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <!-- 3. Финал — как в News -->
+  <section class="outro">
+    <img class="outro-map" src="../map-builder-new/media/style-custom.jpg" alt="" loading="lazy">
+    <h2>Every update is already on the map</h2>
+    <p>Open the map and travel through 6,000 years of borders.</p>
+    <div class="actions"><a class="btn solid" href="https://map.historica.org/">Explore the map</a></div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="https://www.historica.org/blog">Blog</a>
+      <a href="index.html" aria-current="true" class="on">News</a>
+      <a href="../technology-new/index.html">Technology</a>
+      <a href="../maps-new/index.html">Maps</a>
+      <a href="../map-builder-new/index.html">Map Builder</a>
+      <a href="../about-new/index.html">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="../donations-new/index.html">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2026 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+/* Меню шапки. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\b(signed-in|guest-login)\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+<script>
+/* читалка новостей: одна новость за раз, соседние под ней, кнопка «наверх» — по образцу Technology.
+   Какая открыта — по адресу (#адрес-новости); соседние меняют адрес, «назад» в браузере возвращает прежнюю. */
+(function(){
+  var main=document.querySelector("main.story-page"); if(!main) return;
+  var stories=[].slice.call(main.querySelectorAll(".story"));
+  var nbr=main.querySelector(".nbr"), newer=nbr.querySelector(".newer"), older=nbr.querySelector(".older");
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
+  var shown=null;
+  function card(a, s){
+    a.hidden=!s; if(!s) return;
+    a.href="#"+s.getAttribute("data-slug");
+    var src=s.querySelector(".cover img"), img=a.querySelector(".fig img");
+    img.src=src.getAttribute("src"); img.className=src.className;
+    a.querySelector(".tag").textContent=s.querySelector(".tag").textContent;
+    a.querySelector(".date").textContent=s.querySelector(".date").textContent;
+    a.querySelector(".h").textContent=s.querySelector(".st").textContent;
+  }
+  function show(id, moved){
+    /* адрес новости — в data-slug, не в id: иначе браузер сам прокручивает к листу и шапка наезжает на «All news» */
+    var s=stories.filter(function(x){ return x.getAttribute("data-slug")===id; })[0] || stories[0];
+    if(shown===s) return; shown=s;
+    stories.forEach(function(x){ x.classList.toggle("cur", x===s); });
+    var i=stories.indexOf(s); card(newer, stories[i-1]); card(older, stories[i+1]); nbr.hidden=false;
+    document.title=s.querySelector(".st").textContent+" | Historica";
+    /* к началу новости: другая новость — прыжок без анимации, текст под ним всё равно сменился */
+    scrollTo(0, 0);
+    if(moved){ var h=s.querySelector(".st"); h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}); }
+  }
+  addEventListener("hashchange", function(){ show(location.hash.slice(1), true); });
+  show(location.hash.slice(1), false);
+
+  /* кнопка «наверх»: видна, когда первый экран ушёл из вида */
+  var top=main.querySelector(".to-top");
+  function topBtn(){ top.classList.toggle("on", scrollY>innerHeight); }
+  addEventListener("scroll", topBtn, {passive:true}); topBtn();
+  top.addEventListener("click", function(){
+    scrollTo({top:0, behavior:reduce.matches ? "auto" : "smooth"});
+    var h=shown.querySelector(".st"); h.setAttribute("tabindex","-1"); h.focus({preventScroll:true});
+  });
+
+  /* подписка (прототип): пустая почта и почта без @ — ошибка у поля, верная — «спасибо» вместо формы */
+  var sub=main.querySelector(".sub"), sf=sub.querySelector("form"), se=sub.querySelector(".err"), si=sf.elements.email;
+  function serr(t){ se.textContent=t||""; se.hidden=!t; if(t){ si.setAttribute("aria-invalid","true"); si.focus(); } else si.removeAttribute("aria-invalid"); }
+  sf.addEventListener("submit", function(e){
+    e.preventDefault(); var v=si.value.trim();
+    if(!v) return serr("Enter your email.");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return serr("This doesn't look like an email address.");
+    serr(""); var b=sf.querySelector(".btn"); b.classList.add("busy");
+    setTimeout(function(){ sf.hidden=true; sub.querySelector(".note").hidden=true; var d=sub.querySelector(".done"); d.hidden=false; }, 600);
+  });
+
+  /* сборка экранов — как в News: проверка по прокрутке, не IntersectionObserver (молчит в фоновой вкладке) */
+  var secs=[];
+  function mark(sec, parts, now){
+    sec.classList.add("asm");
+    if(parts) sec.querySelectorAll(parts).forEach(function(el){ el.classList.add("asm-a"); }); else sec.classList.add("asm-a");
+    if(now) requestAnimationFrame(function(){ requestAnimationFrame(function(){ sec.classList.add("on"); }); }); else secs.push(sec);
+  }
+  mark(main.querySelector(".read"), ".back, .stories", true);
+  mark(sub, "");
+  mark(nbr, ":scope > *");
+  mark(main.querySelector(".outro"), "");
+  var left=secs.slice();
+  function check(){ var line=innerHeight*0.65;
+    left=left.filter(function(sec){ if(sec.getBoundingClientRect().top<line){ sec.classList.add("on"); return false; } return true; });
+    if(!left.length){ removeEventListener("scroll", check); removeEventListener("resize", check); } }
+  addEventListener("scroll", check, {passive:true}); addEventListener("resize", check); check();
+})();
+</script>
+</body>
+</html>
+
