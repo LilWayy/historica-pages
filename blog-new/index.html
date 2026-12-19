@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"> <!-- без значка: иначе браузер просит favicon.ico и пишет 404 в консоль -->
+<title>Blog | Historica</title>
+<!-- Метка «скрипты работают». Без неё страница показывается неподвижной:
+     просмотрщики в мессенджерах и «Файлах» iPhone скрипты не выполняют,
+     и раньше на их месте был пустой синий экран (4 декабря 2026). -->
+<script>document.documentElement.className += " js";
+/* Прототип: состояние «пользователь вошёл» — ?user=photo (с аватаром) или
+   ?user=initials (без аватара, инициалы). Без параметра и без скриптов — гость. */
+(function(){ var m = /[?&]user=(photo|initials)\b/.exec(location.search);
+  if(m) document.documentElement.className += " signed-in user-" + m[1];
+  /* ?login — гость с кнопкой входа (вариант A, пока не на сайте: решение команды 8 декабря 2026) */
+  else document.documentElement.className += " guest-login"; })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Шрифты как на historica.org: заголовки EB Garamond, текст Roboto (Light — основной) -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Шаблон страницы сайта (site-kit) =====
+   Пустая страница в стиле Maps и Map Builder: шапка, меню, вход, подвал.
+   Новая страница = копия этого файла; своё содержимое — в <main> и в блок
+   «СВОИ СТИЛИ СТРАНИЦЫ» внизу. Общие блоки между метками не правим руками:
+   их пишет design-tokens/sync_tokens.py из design-tokens/shared.css. */
+:root{
+  --navy:  #122C51;
+  --deep:  #0B1E3A;
+  --white: #FFFFFF;
+  --red:   #FF0000;
+  --line:  rgba(255,255,255,0.18);
+  --hover: rgba(255,255,255,0.1);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans:  Roboto, -apple-system, "Segoe UI", sans-serif;
+  --pad: max(32px, calc((100vw - var(--container)) / 2));  /* поле: колонка 1200, не уже 32 */
+  --head: 120px;
+  --screen: 100vh;
+}
+@supports (height:100dvh){ :root{--screen:100dvh} }
+*{box-sizing:border-box; margin:0}
+html,body{background:var(--deep); color:var(--white); font:var(--ts-body)}
+a{color:inherit}
+
+/* ---------- шапка: закреплена, прозрачная с затемнением сверху ---------- */
+.site-head{
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  height:var(--head); padding:0 var(--pad); display:flex; align-items:center; gap:var(--s-16);
+  background:var(--scrim-top);
+}
+.logo{height:44px; display:flex; align-items:center; font:400 var(--t-logo)/var(--lh-ctl) var(--serif); text-decoration:none; flex:none}
+.logo img{height:44px; display:block}
+
+/* ================= КОМПОНЕНТЫ: общий блок (8 декабря 2026) =================
+   Этот блок одинаков в historica-maps.html и historica-map-builder.html —
+   менять в обоих файлах сразу. Раньше у второстепенной кнопки было три
+   разных вида (обводка без фона, .glass в шапке, своё стекло у Scroll to
+   travel): каждую правку делали точечно. Теперь кнопка одна, вариантов два.
+
+   Кнопка .btn — второстепенная: светлое стекло. Белый 16% поверх карты,
+   карта под кнопкой размыта и чуть приглушена (85%), обводка белым 24%.
+   Обводка была 60% — Андрей, 8 декабря 2026: «мусолит глаз» в шапке и на
+   кнопках. Своя ступень --glass-stroke: --stroke (60%) остаётся у наведения
+   карточек и у чипов без заливки, там она нужна.
+   Сначала было затемнение вдвое и белый 10% — Андрей: «слишком тёмные»,
+   а Scroll to travel на тёмном левом поле сливался с фоном.
+   Кнопка .btn.solid — главная: сплошная белая, текст #122C51. Одна на группу.
+   Те же правила в интерфейсе карты (timeline_prototype.html): --stroke,
+   --selected, главная белая — там только материал панелей свой, #122C51 80%.
+   Плашка навигации и кнопка меню — тот же материал стекла.
+   Текущая вкладка — белая 72%: главная кнопка остаётся самой светлой.
+   Белая, не красная. Высоты: 48 (на телефоне 40), плашка тоже 48. */
+:root{
+  --glass:        rgba(255,255,255,0.16);
+  --glass-hover:  rgba(255,255,255,0.26);
+  --glass-filter: blur(8px) brightness(0.85);
+  --stroke:       rgba(255,255,255,0.6);
+  --glass-stroke: rgba(255,255,255,0.24); /* обводка стекла: кнопки, плашка шапки, меню, кружок профиля */
+  --selected:     rgba(255,255,255,0.72); /* выбранное: вкладка, сегмент */
+}
+
+/* ---------- токены размеров (8 декабря 2026, лист design-tokens/index.html) ----------
+   Цифры в правилах не пишем — только эти имена. Меняется ступень — меняется
+   везде сразу. На телефоне заголовки и логотип меньше: те же имена, другие
+   значения ниже в @media. Координаты на холсте 1440 — не токены. */
+:root{
+  /* кегли: интерфейс (Roboto) */
+  --t-caption: 12px;   /* надзаголовки капсом, подписи шкал, ярлыки */
+  --t-small:   14px;   /* вкладки, кнопки шапки, подписи, подвал */
+  --t-body:    16px;   /* кнопки, меню, списки */
+  --t-num:     18px;   /* год в плашке */
+  --t-lead:    20px;   /* вводная строка под заголовком, заголовки карточек; телефон 16. Абзацы — --t-body */
+  /* кегли: Garamond */
+  --t-label-s: 16px;   /* подписи карточек; телефон 14 */
+  --t-label:   20px;   /* подписи на карте, заголовки заметок */
+  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-logo:    40px;
+  --t-h2:      48px;
+  --t-h1:      64px;
+  /* межстрочный (17 дек 2026: текст 1.5 → 1.6, заголовки 1.1 → 1.15 — строки слипались) */
+  --lh-ctl: 1; --lh-head: 1.15; --lh-tight: 1.2; --lh-text: 1.6;
+  /* скругления: внутреннее = внешнее минус отступ */
+  --r-xs: 2px; --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px; --r-round: 50%;
+  /* отступы: ряд сайта 16 · 32 · 40 · 48 · 64 · 80 и мелкие шаги */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
+  --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
+}
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+
+/* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
+   Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
+   одним именем. В правиле про шрифт пишется только font: var(--ts-…) — без
+   отдельных font-size / line-height / font-weight. На телефоне надпись может
+   сменить стиль (font: var(--ts-caption) внутри @media), но не получить свою
+   цифру. Цвет и прозрачность в стиль не входят (--text-2, --o-2).
+   Капс и табличные цифры в font не помещаются: у Overline рядом
+   letter-spacing:var(--ls-caps); text-transform:uppercase, у Num —
+   font-variant-numeric:tabular-nums.
+   Значения --t-… переопределять только на :root — иначе --ts-… их не увидят.
+   Логотип — картинка, не стиль: запасная надпись на --t-logo / --t-label-l. */
+:root{
+  /* EB Garamond, Regular */
+  --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
+  --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
+  --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
+  --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
+  /* Roboto: Regular и Medium */
+  --ts-lead:     400 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-lead-m:   500 var(--t-lead)/var(--lh-text) var(--sans);
+  --ts-body:     400 var(--t-body)/var(--lh-text) var(--sans);
+  --ts-body-m:   500 var(--t-body)/var(--lh-text) var(--sans);      /* кнопки */
+  --ts-small:    400 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-small-m:  500 var(--t-small)/var(--lh-text) var(--sans);
+  --ts-caption:  400 var(--t-caption)/var(--lh-text) var(--sans);
+  --ts-overline: 500 var(--t-caption)/var(--lh-tight) var(--sans);  /* + капс --ls-caps */
+  --ts-num:      500 var(--t-num)/var(--lh-tight) var(--sans);      /* + tabular-nums */
+  --ls-caps:     0.14em;
+  /* разрядка всего текста (17 дек 2026): белый Roboto на тёмно-синем выглядел слипшимся.
+     0.03em — как у Roboto в Material Design. Ставится на body и наследуется уже в px
+     (0.48px): у текста 12–20px это 0.02–0.04em, у крупных заголовков Garamond — незаметно. */
+  --ls-text:     0.03em;
+}
+body{letter-spacing:var(--ls-text)}
+
+/* ---------- токены цвета и эффектов (8 декабря 2026, лист design-tokens/colors.html) ----------
+   Всё из трёх цветов: белый, #122C51 (--navy, панели), #0B1E3A (--deep, фон,
+   затемнения, тени). Прозрачности и тени — только эти имена. Цвета данных
+   карты (Habsburg, Ottoman, эпохи Индии, море под роликом) — не токены интерфейса. */
+:root{
+  /* текст: три уровня (цветом — --text-2/3, прозрачностью элемента — --o-2/3).
+     Всё, что читают (вводные строки, абзацы, описания, ответы), — --text-1:
+     на тон тише белого, с лёгкой синевой фона; заголовки и кнопки остаются --white.
+     --text-2/3 — только второстепенное: подписи, даты, пояснения (17 дек 2026) */
+  --text-1: #E3E8EF;                                /* основной текст */
+  --text-2: rgba(255,255,255,0.8);  --o-2: 0.8;   /* подзаголовки, списки, подписи */
+  --text-3: rgba(255,255,255,0.6);  --o-3: 0.6;   /* почта, служебные заголовки, деления */
+  --o-dim: 0.7;                                    /* неактивный кадр (картинка) */
+  /* заливки поверх карты (вместе с --hover, --glass, --glass-hover, --selected, --line, --stroke) */
+  --track: rgba(255,255,255,0.35);       /* дорожка шкалы, неактивные точки */
+  --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
+  /* панель: --panel (#122C51 80%) всегда с этим размытием */
+  --panel-filter: blur(6px);
+  --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
+  /* затемнения карты */
+  --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
+  --scrim-bottom: linear-gradient(rgba(11,30,58,0), rgba(11,30,58,0.75));
+  /* тени: три высоты, цвет --deep */
+  --shadow-s: 0 4px 16px rgba(11,30,58,0.4);
+  --shadow-m: 0 8px 24px rgba(11,30,58,0.4);
+  --shadow-l: 0 20px 56px rgba(11,30,58,0.5);
+  --shadow-l-hover: 0 28px 64px rgba(11,30,58,0.65);
+  --marker-ring: 0 0 0 2px rgba(11,30,58,0.6);  /* тёмный ободок у белых меток на карте */
+  --text-halo: 0 0 2px var(--navy), 0 0 8px var(--navy), 0 1px 12px rgba(11,30,58,0.8); /* подписи городов */
+}
+.btn, .nav, .menu > summary{
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.btn{
+  height:var(--ctl); padding:0 var(--s-32); border-radius:var(--r-m); display:inline-flex; align-items:center;
+  font:var(--ts-body-m); text-decoration:none; white-space:nowrap; cursor:pointer;
+  color:var(--white);
+}
+.btn:hover, .menu > summary:hover, .menu[open] > summary{background:var(--glass-hover)}
+.btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
+  -webkit-backdrop-filter:none; backdrop-filter:none}
+.btn.solid:hover{background:var(--white-hover)}
+
+/* навигация — одна плашка (вариант B из header-variants/index.html):
+   шесть отдельных плашек сливались со светлыми полигонами */
+.nav{display:flex; gap:var(--s-2); margin-left:auto; padding:var(--s-4); border-radius:var(--r-l)}
+.nav a{
+  height:38px; padding:0 var(--s-16); border-radius:var(--r-s); display:flex; align-items:center;
+  font:var(--ts-small); text-decoration:none; white-space:nowrap;
+}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--selected); color:var(--navy); font:var(--ts-small-m)}
+.head-cta{display:flex; gap:var(--s-16)}
+/* кнопки шапки — тем же кеглем 16, что все кнопки (Андрей, 8 декабря 2026; было 14.4).
+   На телефоне Explore в шапке остаётся 14 — кнопка там 40 высотой. */
+/* ---------- состояния и размеры (9 декабря 2026, лист design-tokens/components.html) ----------
+   Одинаково для обеих страниц. Фокус с клавиатуры — один на всех: белый контур 2,
+   отступ 2 и тёмный зазор --deep (на светлом полигоне чистый белый пропадал).
+   Нажатие — сжатие до 98%, без нового цвета. Неактивное — прозрачность --o-off.
+   Панель — одна поверхность (--panel + размытие) для всех плашек поверх карты;
+   размер, поля, рамка у каждой свои, но не фон. Рамка только у крупных
+   (меню, карточки, год): у подписей и выносок её нет. */
+:root{
+  --focus: 2px solid var(--white);
+  --focus-gap: 0 0 0 2px var(--deep);
+  --o-off: 0.4;
+  --ctl: 48px; --ctl-s: 40px;   /* Size кнопки, кнопки меню, кружка */
+  /* движение (9 декабря 2026, лист foundations.html): шесть шагов и три кривые вместо 15 длительностей и шести кривых */
+  --dur-1: 120ms;  /* закрытие меню */
+  --dur-2: 200ms;  /* открытие меню, наведение, ручка */
+  --dur-3: 300ms;  /* карточка, уход слоя */
+  --dur-4: 500ms;  /* проявление и затухание содержимого */
+  --dur-5: 800ms;  /* появление на загрузке, сцены */
+  --dur-6: 1200ms; /* крупное: карта, шторка */
+  --ease:     cubic-bezier(.4,0,.2,1);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in:  cubic-bezier(.4,0,1,1);
+  /* иконки: одна толщина линии на экране при любом размере (как в карте), три размера */
+  --icon-stroke: 1.6px; --icon-s: 20px; --icon-m: 24px; --icon-l: 32px;
+  /* сетка: колонка, 12 колонок по 78 с зазором 24; на телефоне — 4 колонки с зазором 12 (в коде такой сетки пока нет) */
+  --container: 1200px; --cols: 12; --gutter: 24px;
+}
+/* «Уменьшить движение»: все длительности — 0, одним правилом */
+@media (prefers-reduced-motion: reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --dur-4:0ms; --dur-5:0ms; --dur-6:0ms } }
+.menu svg *, .stop-in li svg *, .fut .ico *, .ch .knob svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+a:focus-visible, summary:focus-visible, button:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.btn:active, .nav a:active, .menu > summary:active, .user > summary:active, .menu-panel nav a:active{transform:scale(0.98)}
+.btn[aria-disabled="true"], .btn:disabled, .nav a[aria-disabled="true"], .menu-panel nav a[aria-disabled="true"]{opacity:var(--o-off); pointer-events:none}
+.menu-panel, .year, .fut > div, .lb, .ch .pill, .ch .tag2, .st .c, .st .subs li, .gf .gy, .ab .cursor em, .ab .key i small{
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+}
+/* ---------- подвал (9 декабря 2026: перенесён из отдельных правил каждого файла; телефонная раскладка — в @media страницы) ---------- */
+.foot-top{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--s-24); padding-bottom:var(--s-32)}
+.foot-logo{display:flex; align-items:center; height:44px; font:400 var(--t-label-l)/var(--lh-ctl) var(--serif); text-decoration:none}
+.foot-logo img{height:44px; display:block}
+.foot-nav{display:flex; gap:var(--s-24)}
+.foot-nav a, .foot-bottom a{text-decoration:none; font:var(--ts-small)}
+.foot-nav a{white-space:nowrap}
+/* 17 декабря 2026: в подвале те же пункты, что в шапке (+ Maps, Map Builder) — восемь
+   в ряд между логотипом и иконками уже 1120 не помещались, страница уезжала вбок.
+   Уже 1120 (там же вкладки шапки уходят в бургер) — подвал по центру в три ряда,
+   пункты переносятся; на телефоне столбик, как раньше (@media страницы). */
+@media (max-width: 1119px){
+  .foot-top{grid-template-columns:1fr; justify-items:center}
+  .foot-nav{flex-wrap:wrap; justify-content:center; row-gap:var(--s-12)}
+  .foot-social{justify-content:center}
+}
+.foot-nav a:hover{opacity:var(--o-2)}
+.foot-social{display:flex; gap:var(--s-12); justify-content:flex-end}
+.foot-social a{display:block; width:24px; height:24px}
+.foot-social a:hover{opacity:var(--o-2)}
+.foot-social svg, .foot-social img{width:24px; height:24px; display:block}
+.foot-line{height:1px; background:var(--line)}
+.foot-bottom{padding-top:var(--s-32); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-8) var(--s-24); font:var(--ts-caption)}
+.foot-bottom a{font:var(--ts-caption); text-decoration:underline}
+/* ================= конец общего блока ================= */
+
+/* ---------- меню шапки на узких экранах (6 декабря 2026) ----------
+   Андрей: вкладки на узком экране нужны в меню, а не выкинуты. Кнопка меню
+   появляется там же, где первой пропадает «Make a Donation», — уже 1280,
+   и дальше в меню всё: вкладки и Donation. На 1120–1279 вкладки повторяются
+   в шапке и в меню — зато меню везде одно и то же (выбор Андрея).
+   Вид — плашка под кнопкой, прижатая вправо по линии поля: цвет и скругление
+   панелей карты, как панель слоёв на скриншотах; карта вокруг видна.
+   Это <details>: без скриптов (Telegram) меню всё равно открывается.
+   Скрипт добавляет закрытие кликом мимо, Escape, по ссылке и плавное
+   закрытие; ведёт себя как списки в прототипе — 160 мс открыть, 120 закрыть. */
+.menu{display:none; position:relative}
+.menu > summary{
+  list-style:none; width:var(--ctl); height:var(--ctl); border-radius:var(--r-m); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--white);
+}
+.menu > summary::-webkit-details-marker{display:none}
+.menu svg{width:var(--icon-s); height:var(--icon-s); display:block}
+.menu .i-close, .menu[open] .i-open{display:none}
+.menu[open] .i-close{display:block}
+.menu-panel{
+  position:absolute; top:calc(100% + 8px); right:0; width:260px; padding:var(--s-8);
+  max-height:calc(var(--screen) - var(--head) + 8px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:var(--r-l);
+  animation: menu-in var(--dur-2) var(--ease-out);
+}
+.menu.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+@keyframes menu-in{from{opacity:0; transform:translateY(-8px)}}
+@keyframes menu-out{to{opacity:0; transform:translateY(-8px)}}
+.menu-panel nav{display:flex; flex-direction:column; gap:var(--s-2)}
+.menu-panel nav a{
+  height:44px; padding:0 var(--s-16); border-radius:var(--r-m); display:flex; align-items:center;
+  font:var(--ts-body); text-decoration:none; white-space:nowrap;
+}
+.menu-panel nav a:hover{background:var(--hover)}
+/* текущая вкладка — как в шапке, светлой подложкой; не красным */
+.menu-panel nav a[aria-current]{background:var(--glass); font:var(--ts-body-m)}
+.menu-panel .btn{width:100%; justify-content:center; margin-top:var(--s-8)}
+.menu-panel hr{border:0; height:1px; background:var(--line); margin:var(--s-8) var(--s-8) 0}
+
+
+/* ================= ПОЛЬЗОВАТЕЛЬ ВОШЁЛ: общий блок (8 декабря 2026) =================
+   Одинаков в maps-new и map-builder-new — менять в обоих файлах сразу.
+   Включается классом .signed-in на <html> (?user=photo | ?user=initials).
+   Кружок — тот же материал, что у кнопок: стекло, обводка 60%, высота 48
+   (на телефоне 40). Круг, а не квадрат — чтобы не спутать с кнопкой.
+   Без фото — инициалы белым. Открытое меню — светлое кольцо (--ring) и у
+   кружка, и у бургера. Новых цветов нет.
+   Раскладка (выбор Андрея, эскиз header-variants/signed-in-2.html):
+   ≥1120 — логотип · вкладки · Explore · кружок; Donation — в меню профиля.
+   <1120 — как в приложениях: бургер слева, логотип по центру, справа
+   Explore и кружок. <768 Explore справа уже не помещается рядом с логотипом
+   по центру — он первой строкой в бургере. Гость — без изменений.
+   Состав меню профиля условный, уточнить позже. */
+:root{
+  --ring: 0 0 0 3px rgba(255,255,255,0.35);
+  --photo: url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20fill=%27%23b9a58a%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2726%27%20r=%2712%27%20fill=%27%23e3c2a4%27/%3E%3Cpath%20d=%27M20%2024c0-9%206-14%2012-14s13%204%2012%2015c-2-5-6-8-12-8s-10%203-12%207z%27%20fill=%27%23553a2a%27/%3E%3Cpath%20d=%27M10%2064c2-13%2011-19%2022-19s20%206%2022%2019z%27%20fill=%27%234a5f6e%27/%3E%3C/svg%3E); /* пример фото пользователя */
+}
+.ava{
+  flex:none; width:var(--ava, var(--ctl)); height:var(--ava, var(--ctl)); border-radius:var(--r-round);
+  display:flex; align-items:center; justify-content:center;
+  font:var(--ts-body-m); color:var(--white);
+  background:var(--glass); border:1px solid var(--glass-stroke);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+}
+.user-photo .ava{background:var(--photo) center / cover}
+.user-photo .ava-i{display:none}
+.user{display:none; position:relative}
+.signed-in .user{display:block}
+.user > summary{list-style:none; cursor:pointer}
+.user > summary::-webkit-details-marker{display:none}
+.user > summary:hover{background-color:var(--glass-hover)}
+.user[open] > summary, .menu[open] > summary{box-shadow:var(--ring)}
+.user[open] > summary:focus-visible, .menu[open] > summary:focus-visible{box-shadow:var(--focus-gap), var(--ring)}
+.user-photo .user > summary:hover{border-color:var(--white)} /* у фото цвет заливки не виден — светлеет обводка */
+.user.closing .menu-panel{animation: menu-out var(--dur-1) var(--ease-in) forwards}
+.who{display:flex; gap:var(--s-12); align-items:center; padding:var(--s-8) var(--s-8) var(--s-4)}
+.who .ava{--ava:var(--ctl-s); font:var(--ts-small-m)}
+.who div{min-width:0}
+.who b{display:block; font:var(--ts-body-m)}
+.who i{display:block; font:var(--ts-small); opacity:var(--o-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-panel hr + nav{margin-top:var(--s-8)}
+.menu-panel .btn.menu-explore{margin-top:0}
+.menu-explore{display:none}
+/* Donation у вошедшего — ещё и в меню профиля; в шапке — кнопка .donate (блок ниже) */
+.signed-in .head-cta > .btn:not(.solid):not(.donate),
+.signed-in .menu .menu-panel > .btn:not(.solid), .signed-in .menu .menu-panel > hr:not(.menu-explore){display:none}
+@media (min-width: 1120px){ .signed-in .menu{display:none} }
+@media (max-width: 1119px){
+  .signed-in .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .signed-in .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .signed-in .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 767px){
+  .signed-in .head-cta > .btn.solid{display:none}
+  .signed-in .menu-explore{display:flex}
+  .signed-in hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .user{--ava:var(--ctl-s)} .user > summary{font:var(--ts-small-m)} }
+
+/* ---------- гость с кнопкой входа: вариант A (header-variants/guest-login.html) ----------
+   Пока только в прототипе, за параметром ?login (класс .guest-login на <html>).
+   Команда (Егор, 8 декабря 2026): аккаунт один на все сайты, но кнопку и форму
+   входа на общий сайт пока не добавляем — гость без параметра не меняется.
+   Раскладка та же, что у вошедшего, Log in стоит на месте кружка: после входа
+   кнопка меняется на кружок, остальное не двигается. Log in — второстепенная
+   стеклянная .btn: главной остаётся Explore. Donation уходит из шапки, как у
+   вошедшего: ≥1120 — в подвал (.foot-donate), <1120 — в бургер, как сейчас.
+   <900 Explore уходит первой строкой в бургер: справа Log in 110 и Explore 183
+   наезжали на логотип по центру (у вошедшего кружок 48, ему хватает до 768). */
+.head-cta > .btn.login, .foot-nav .foot-donate{display:none}
+.guest-login .head-cta > .btn.login{display:inline-flex}
+.guest-login .foot-nav .foot-donate{display:inline}
+.guest-login .head-cta > .btn:not(.solid):not(.login):not(.donate){display:none}
+@media (min-width: 1120px){ .guest-login .menu{display:none} }
+@media (max-width: 1119px){
+  .guest-login .logo{position:absolute; left:50%; transform:translateX(-50%)}
+  .guest-login .menu{position:absolute; left:var(--pad); top:50%; transform:translateY(-50%)}
+  .guest-login .menu .menu-panel{left:0; right:auto}
+}
+@media (max-width: 899px){
+  .guest-login .head-cta > .btn.solid{display:none}
+  .guest-login .menu-explore{display:flex}
+  .guest-login hr.menu-explore{display:block}
+}
+@media (max-width: 560px){ .guest-login .head-cta > .btn.login{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)} }
+/* 320: с полями 16 между логотипом по центру и Log in оставалось 6px */
+@media (max-width: 359px){ .guest-login .head-cta > .btn.login{padding:0 var(--s-12)} }
+/* ---------- донат в шапке: всегда на виду (14 декабря 2026) ----------
+   Был в шапке только у гостя и уже 1280 уходил в бургер; с Log in и у вошедшего —
+   только в подвале и в меню профиля. Андрей: донат должен быть сразу. Теперь кнопка
+   .donate стоит перед Explore во всех состояниях: широко — сердце и «Donate»,
+   уже — кружок с сердцем того же размера, что кружок профиля. Второстепенная
+   стеклянная: главной остаётся Explore. Где места нет — в бургере / меню профиля, как было. */
+/* поля (18 дек 2026): видимые отступы до сердца и после текста равны (~25 px). Поле со стороны значка — 22:
+   внутри значка 20 px своя пустота ~3 px; при 16 слева видно 19, справа 25 — кнопка была кривая */
+.head-cta > .btn.donate{gap:var(--s-8); padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2))}
+.btn.donate svg{width:var(--icon-s); height:var(--icon-s); flex:none}
+.btn.donate svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+@media (max-width: 1439px){
+  .head-cta > .btn.donate{width:var(--ctl); padding:0; justify-content:center; border-radius:var(--r-round)}
+  .head-cta > .btn.donate span{display:none}
+}
+@media (min-width: 1280px) and (max-width: 1439px){ html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate{width:auto; padding:0 var(--s-24) 0 calc(var(--s-24) - var(--s-2)); border-radius:var(--r-m)} html:not(.guest-login):not(.signed-in) .head-cta > .btn.donate span{display:inline} }
+/* узко: гость — логотип слева, Explore и бургер справа; вошедший 768–1119 — Explore и кружок
+   справа от логотипа по центру. Сердцу там не хватает места — донат в бургере / меню профиля */
+@media (max-width: 639px){ .head-cta > .btn.donate{display:none} }
+@media (min-width: 768px) and (max-width: 1119px){ .signed-in .head-cta > .btn.donate{display:none} }
+@media (max-width: 560px){ .signed-in .head-cta > .btn.donate, .guest-login .head-cta > .btn.donate{display:none} }
+/* ================= конец блока «пользователь вошёл» ================= */
+
+/* ================= ВХОД: общий блок (8 декабря 2026) =================
+   Окно входа для варианта A (header-variants/guest-login.html, схема экранов).
+   Только в прототипе, открывается кнопкой Log in при ?login. Команда (Егор,
+   8 декабря 2026): форму входа на общий сайт пока не ставим — это заготовка
+   на потом. Экраны: вход · сброс пароля · «проверьте почту» · регистрация
+   закрыта (пока она закрыта и в билдере). Регистрацию с полями и
+   подтверждение почты дорисуем, когда команда ответит на вопросы 3–5.
+   Окно — та же панель, что меню и карточки (--panel + размытие), поверх
+   затемнённой страницы; на телефоне во весь экран, сплошным #122C51. Ошибки — белым с
+   иконкой «!» и сплошной белой рамкой поля, не красным: красный закрыт за
+   маркером, меткой места и звёздочкой. Новых цветов нет. */
+.auth{
+  width:400px; max-width:calc(100vw - 2 * var(--s-16)); padding:var(--s-32); margin:auto;
+  border:1px solid var(--line); border-radius:var(--r-l); color:var(--white);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  box-shadow:var(--shadow-l);
+}
+.auth[open]{animation:auth-in var(--dur-2) var(--ease-out)}
+html:has(.auth[open]){overflow:hidden} /* страница под окном не прокручивается: на Maps прокрутка двигает год и сцены */
+@keyframes auth-in{from{opacity:0; transform:translateY(8px)}}
+.auth::backdrop{background:rgba(11,30,58,0.6); -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur)}
+.auth-x{
+  position:absolute; top:var(--s-16); right:var(--s-16); width:var(--ctl-s); height:var(--ctl-s);
+  display:flex; align-items:center; justify-content:center; border-radius:var(--r-m);
+  background:none; border:0; color:var(--white); cursor:pointer;
+}
+.auth-x:hover{background:var(--hover)}
+.auth-x svg{width:var(--icon-s); height:var(--icon-s)}
+.auth-x svg *{vector-effect:non-scaling-stroke; stroke-width:var(--icon-stroke)}
+.auth section{display:flex; flex-direction:column; gap:var(--s-16)}
+.auth section[hidden]{display:none}
+.auth h2{font:var(--ts-label-l); margin:0 var(--s-40) 0 0}
+.auth p{font:var(--ts-small); color:var(--text-2); margin:0}
+.auth p b{color:var(--white); font-weight:500}
+.auth label{display:flex; flex-direction:column; gap:var(--s-8); font:var(--ts-small); color:var(--text-2)}
+.auth input{
+  height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none;
+}
+.auth input::placeholder{color:var(--text-3)}
+.auth input:hover{border-color:var(--stroke)}
+.auth input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.auth input[aria-invalid="true"]{border-color:var(--white)}
+.auth .err{display:flex; gap:var(--s-8); align-items:flex-start; font:var(--ts-small); color:var(--white); margin:0}
+.auth .err[hidden]{display:none}
+.auth .err::before{
+  content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center;
+}
+.auth .btn{width:100%; justify-content:center}
+.auth .btn.busy{opacity:var(--o-off); pointer-events:none}
+.auth .lnk{font:var(--ts-small); color:var(--white); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; cursor:pointer}
+.auth .row{display:flex; justify-content:flex-end; margin-top:calc(-1 * var(--s-8))}
+.auth .alt{font:var(--ts-small); color:var(--text-2); text-align:center}
+.auth hr{border:0; height:1px; background:var(--line); margin:var(--s-8) 0 0}
+@media (max-width: 560px){
+  /* во весь экран — сплошной #122C51: сквозь 80% читался текст страницы */
+  .auth{width:100vw; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+        padding:var(--s-80) var(--s-16) var(--s-32); background:var(--navy)}
+}
+/* ================= конец блока «вход» ================= */
+
+/* появление шапки */
+@keyframes head-in{from{opacity:0; transform:translateY(-14px)}}
+.js .site-head{animation: head-in var(--dur-5) var(--ease-out) .15s backwards}
+@media (prefers-reduced-motion: reduce){ .js .site-head{animation:none} }
+
+/* ---------- содержимое страницы ----------
+   Отступ сверху — под закреплённую шапку. */
+main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) - 200px)}
+
+/* ---------- подвал: рельеф и зерно поверх --deep ---------- */
+.site-foot{position:relative; z-index:2; background:var(--deep); padding:var(--s-64) var(--pad)}
+.site-foot::before, .site-foot::after{content:""; position:absolute; inset:0; pointer-events:none}
+.site-foot::before{background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+.site-foot::after{opacity:.08;
+    background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot > *{position:relative; z-index:1}
+
+/* ---------- шапка на узких экранах ----------
+   Уже 1280 «Make a Donation» уходит в меню, уже 1120 — вкладки. */
+@media (max-width: 1279px){ .head-cta > .btn:not(.solid):not(.donate):not(.login){display:none} .menu{display:block} }
+@media (max-width: 1119px){ .nav{display:none} .head-cta{margin-left:auto} }
+@media (max-width: 1000px){ :root{--pad:32px; --head:80px} }
+@media (max-width: 560px){
+  :root{--pad:16px}
+  .logo, .logo img{height:32px}
+  .logo{font-size:var(--t-logo)}
+  .head-cta .btn{padding:0 var(--s-16)}
+  .head-cta{gap:var(--s-8); align-items:center}
+  .menu > summary{width:var(--ctl-s); height:var(--ctl-s)}
+  .head-cta > .btn.solid{height:var(--ctl-s); padding:0 var(--s-16); font:var(--ts-small-m)}
+  .menu-panel{width:calc(100vw - 2 * var(--pad))}
+  .menu-panel .btn{padding:0 var(--s-16)}
+
+  /* подвал на телефоне — как на сайте: всё в столбик по центру */
+  .site-foot{padding:var(--s-48) var(--pad)}
+  .foot-top{grid-template-columns:1fr; justify-items:center; gap:var(--s-32)}
+  .foot-logo, .foot-logo img{height:56px}
+  .foot-nav{flex-direction:column; align-items:center; gap:var(--s-24)}
+  .foot-nav a{font:var(--ts-body)}
+  .foot-social{justify-content:center; gap:var(--s-16)}
+  .foot-bottom{flex-direction:column; align-items:center; text-align:center; gap:var(--s-8)}
+  .foot-bottom a{margin-bottom:var(--s-8)}
+  .foot-bottom a{order:-1; font:var(--ts-small)}
+  .foot-bottom span{font:var(--ts-caption)}
+}
+
+/* ================= СВОИ СТИЛИ СТРАНИЦЫ ================= */
+/* ---------- Blog (19 декабря 2026) ----------
+   Вариант A «Сетка с темами» (выбор Андрея) + поиск. Порядок блоков — из макета коллеги, ведущей блог:
+   поиск и темы сверху, Start here (одна крупная и две), сетка, подписка. Вид — наш, как в News.
+   Отличие от News: сверху поиск, а не фото на всю ширину; на карточке автор и описание.
+   Отклонены: полки по темам, каталог строками. Картинки — с CDN Webflow. */
+:root{
+  --accent:#E2B867;
+  --panel: rgba(18,44,81,0.8); /* фон панелей из правил: #122C51, 80% */
+  --colw: calc((var(--container) - 11 * var(--gutter)) / 12);
+  --span-8: calc(8 * var(--colw) + 7 * var(--gutter));
+  --span-6: calc(6 * var(--colw) + 5 * var(--gutter));
+  --hero-scrim: linear-gradient(rgba(11,30,58,0.1), rgba(11,30,58,0.6) 45%, rgba(11,30,58,0.95));
+  --t-card: 24px; /* заголовок карточки: 32 из News здесь давал 5–6 строк, 20 сливался с текстом */
+}
+main.blog{padding:0; overflow-x:clip}
+main.blog [hidden]{display:none !important}
+
+/* фон — рельеф и зерно, как в About us и Technology */
+html{background:var(--deep)}
+body{background:transparent}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:url(../maps-new/media/bg-contours.png) center / cover no-repeat; opacity:.09; filter:blur(.6px)}
+body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.08;
+  background:url(https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c87ff6881390c1051bdab_noise.webp) center / cover}
+.site-foot{background:transparent}
+.site-foot::before, .site-foot::after{display:none}
+
+
+/* метка типа — системная Tag (design-tokens/components.html; «In development» на карточках слоёв Maps) */
+/* выравнивание (18 дек 2026): разрядка капса добавляет пустоту и после последней буквы — справа поле
+   уменьшено на половину разрядки (полную срезать — справа становится уже); заглавные Roboto сидят выше середины строки — текст опущен на полпикселя (подобрано на увеличении) */
+.tag{display:inline-flex; align-items:center; height:20px; padding:0.5px calc(var(--s-8) - var(--ls-caps) / 2) 0 var(--s-8); border-radius:var(--r-s);
+  font:var(--ts-overline); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-2); background:var(--glass)}
+
+.meta{display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-8) var(--s-12)}
+.min{font:var(--ts-small); color:var(--text-2)}
+.by{display:flex; flex-wrap:wrap; gap:0 var(--s-12); font:var(--ts-small); color:var(--text-2)}
+.by b{font:var(--ts-small-m); color:var(--white)}
+
+/* 1. заголовок, поиск, темы */
+.top{padding:calc(var(--head) + var(--s-48)) var(--pad) 0}
+.top h1{font:400 clamp(48px, 7vw, 96px)/1 var(--serif)}
+.top .lead{margin-top:var(--s-16); max-width:var(--span-8); font:var(--ts-lead); color:var(--text-1)}
+.top .lead a{color:var(--white); text-underline-offset:3px}
+.tools{display:flex; gap:var(--s-16); margin-top:var(--s-40)}
+html:not(.js) .tools, html:not(.js) .topics, html:not(.js) .more{display:none} /* без скриптов — просто все статьи */
+.find{position:relative; flex:1; min-width:0}
+.find > svg{position:absolute; left:var(--s-16); top:50%; width:var(--icon-s); height:var(--icon-s); transform:translateY(-50%); color:var(--text-2); pointer-events:none}
+.find input, .pick select{height:var(--ctl); border-radius:var(--r-m); font:var(--ts-body); letter-spacing:inherit; color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none; -webkit-appearance:none; appearance:none}
+.find input{width:100%; padding:0 var(--s-48)}
+.find input::-webkit-search-cancel-button{display:none}
+.find input::placeholder{color:var(--text-2)}
+.find input:hover, .pick select:hover{border-color:var(--stroke)}
+.find input:focus-visible, .pick select:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.clr{position:absolute; right:var(--s-4); top:var(--s-4); width:40px; height:40px; display:grid; place-items:center; border:0; border-radius:var(--r-s); background:none; color:var(--white); cursor:pointer}
+.clr:hover{background:var(--hover)}
+.clr svg{width:var(--icon-s); height:var(--icon-s)}
+.pick{position:relative; flex:none; width:calc(3 * var(--colw) + 2 * var(--gutter))}
+.pick select{width:100%; text-overflow:ellipsis; padding:0 var(--s-48) 0 var(--s-16); font:var(--ts-body-m); cursor:pointer}
+.pick option{color:var(--navy); background:var(--white)}
+.pick svg{position:absolute; right:var(--s-16); top:50%; width:var(--icon-s); height:var(--icon-s); transform:translateY(-50%); pointer-events:none}
+.topics{display:flex; flex-wrap:wrap; gap:var(--s-8); margin-top:var(--s-16)}
+.topics button{flex:none; height:var(--ctl-s); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-small); letter-spacing:inherit; white-space:nowrap; cursor:pointer;
+  color:var(--white); background:none; border:1px solid var(--glass-stroke)}
+.topics button:hover{background:var(--hover)}
+.topics i{margin-left:var(--s-4); font-style:normal; font-variant-numeric:tabular-nums; opacity:var(--o-2)}
+.topics button.zero{color:var(--text-3)} /* при этом поиске или авторе в теме пусто */
+.topics button[aria-pressed="true"]{background:var(--selected); border-color:transparent; color:var(--navy); font:var(--ts-small-m)}
+
+/* карточки: нажимается вся статья, как в News */
+.fig{position:relative; margin:0; overflow:hidden; background:var(--navy)}
+.fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; transition:transform var(--dur-6) var(--ease-out)}
+a.it{position:relative; display:flex; flex-direction:column; min-width:0; overflow:hidden; color:var(--white); text-decoration:none;
+  border-radius:var(--r-l); border:1px solid var(--line); background:var(--panel);
+  -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter); transition:border-color var(--dur-2) var(--ease)}
+.txt{flex:1; display:flex; flex-direction:column; padding:var(--s-24)}
+.it .h{margin-top:var(--s-12); font:400 var(--t-card)/var(--lh-head) var(--serif); text-wrap:balance; overflow-wrap:anywhere}
+.it .d{margin-top:var(--s-12); font:var(--ts-small); color:var(--text-1); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden}
+.txt .by{margin-top:auto; padding-top:var(--s-24)}
+@media (hover: hover){
+  a.it:hover{border-color:var(--glass-stroke)}
+  a.it:hover .fig img{transform:scale(1.04)}
+  a.it:hover .h{text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px}
+  a.lead-it:hover .btn.solid{background:var(--white-hover)}
+}
+a.it:focus-visible{outline:var(--focus); outline-offset:2px}
+
+/* 2. Start here: крупная статья и две рядом */
+.start, .all{padding:var(--s-64) var(--pad) 0}
+.start h2, .all h2{font:var(--ts-h2); overflow-wrap:anywhere}
+.start-g{display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); grid-template-rows:1fr 1fr; gap:var(--gutter); margin-top:var(--s-32)}
+.lead-it{grid-row:1 / 3; min-height:560px; justify-content:flex-end}
+.lead-it .fig{position:absolute; inset:0}
+.lead-it .fig::before{content:""; position:absolute; inset:0; z-index:1; background:var(--hero-scrim)}
+.lead-in{position:relative; z-index:2; padding:var(--s-40)}
+.lead-it .tag{background:var(--navy)} /* стекло на светлой карте не читалось */
+.lead-it .h{margin-top:var(--s-16); font:var(--ts-h2); text-shadow:var(--text-halo)}
+.lead-it .d{font:var(--ts-body); text-shadow:var(--text-halo)}
+.lead-it .min, .lead-it .by{color:var(--white); text-shadow:var(--text-halo)}
+.lead-b{display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-16) var(--s-24); margin-top:var(--s-32)}
+
+/* 3. сетка */
+.grid{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--s-40) var(--gutter); margin-top:var(--s-32)}
+.grid .fig{aspect-ratio:16/10; border-bottom:1px solid var(--line)}
+.more{display:flex; flex-direction:column; align-items:center; gap:var(--s-16); margin-top:var(--s-48)}
+.more p{font:var(--ts-small); color:var(--text-2); font-variant-numeric:tabular-nums}
+.none{margin-top:var(--s-16)}
+.none p{font:var(--ts-lead); color:var(--text-1)}
+.none .btn{margin-top:var(--s-32)}
+
+/* 4. подписка — поле и ошибка как в новости (news-new/story.html); здесь в две колонки */
+.sub{margin-top:var(--s-32); padding:var(--s-32); border-radius:var(--r-l); border:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.sub h2{font:var(--ts-label-l); text-wrap:balance}
+.sub > p{margin-top:var(--s-8); font:var(--ts-body); color:var(--text-2)}
+.sub form{display:flex; gap:var(--s-12); margin-top:var(--s-24)}
+.sub input{flex:1; min-width:0; height:var(--ctl); padding:0 var(--s-16); border-radius:var(--r-m); font:var(--ts-body); color:var(--white);
+  background:var(--hover); border:1px solid var(--glass-stroke); outline:none}
+.sub input::placeholder{color:var(--text-3)}
+.sub input:hover{border-color:var(--stroke)}
+.sub input:focus-visible{outline:var(--focus); outline-offset:2px; box-shadow:var(--focus-gap)}
+.sub input[aria-invalid="true"]{border-color:var(--white)}
+.sub .btn{flex:none}
+.sub form[hidden]{display:none}
+.sub .btn.busy{opacity:var(--o-off); pointer-events:none}
+/* ошибка — белая с «!», как в окне входа: красный только у маркера, метки и звёздочки */
+.sub .err{display:flex; gap:var(--s-8); align-items:flex-start; margin-top:var(--s-12); font:var(--ts-small); color:var(--white)}
+.sub .err[hidden]{display:none}
+.sub .err::before{content:"!"; flex:none; width:16px; height:16px; margin-top:3px; border-radius:var(--r-round);
+  border:1.5px solid currentColor; font:500 11px/13px var(--sans); text-align:center}
+.sub .note{margin-top:var(--s-12); font:var(--ts-small); color:var(--text-3)}
+.sub .done{margin-top:var(--s-24); font:var(--ts-body-m); color:var(--white)}
+.sub .done[hidden]{display:none}
+
+
+main.blog .sub{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:var(--s-24) var(--s-48); align-items:center; margin:var(--s-80) var(--pad) 0; padding:var(--s-40)}
+.sub p:not([class]){margin-top:var(--s-8); font:var(--ts-body); color:var(--text-1)}
+.sub form, .sub .done{margin-top:0}
+
+/* 5. финал — как в About us, Technology и News */
+.outro{position:relative; overflow:hidden; isolation:isolate; margin:var(--s-80) var(--pad); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
+  background:rgba(18,44,81,0.8); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter)}
+.outro-map{position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover}
+.outro::before{content:""; position:absolute; inset:0; z-index:-1; background:rgba(11,30,58,.5)}
+.outro h2, .outro p{text-shadow:var(--text-halo)}
+.outro h2{font:var(--ts-h2)}
+.outro p{margin:var(--s-16) auto 0; max-width:var(--span-6); font:var(--ts-lead); color:var(--text-1)}
+.outro .actions{display:flex; justify-content:center; margin-top:var(--s-40)}
+
+
+/* сборка экранов — как в News */
+.asm-a{transition:transform var(--dur-6) var(--ease-out), opacity var(--dur-5) var(--ease-out), border-color var(--dur-2) var(--ease); transition-delay:var(--d, 0ms)}
+.js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:0; transform:var(--from)}
+.top > *{--from:translateY(24px)}
+.start-g > *, .grid > *{--from:translateY(40px)}
+.start-g > :nth-child(2){--d:120ms}
+.start-g > :nth-child(3){--d:240ms}
+.sub, .outro{--from:translateY(24px)}
+@media (prefers-reduced-motion: reduce){
+  .asm-a{transition:none} .js .asm:not(.on) .asm-a, .js .asm.asm-a:not(.on){opacity:1; transform:none}
+  .fig img{transition:none}
+}
+
+@media (max-width: 1000px){
+  .start-g{grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:auto}
+  .lead-it{grid-row:auto; grid-column:1 / -1; min-height:480px}
+  .grid{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  main.blog .sub{grid-template-columns:minmax(0, 1fr)}
+}
+@media (max-width: 700px){
+  .top{padding-top:calc(var(--head) + var(--s-16))}
+  .tools{flex-wrap:wrap; gap:var(--s-12); margin-top:var(--s-32)}
+  .find{flex-basis:100%}
+  .pick{width:100%}
+  /* темы — одной строкой с прокруткой вбок: в столбик занимали бы пол-экрана */
+  .topics{flex-wrap:nowrap; overflow-x:auto; margin:var(--s-12) calc(-1 * var(--pad)) 0; padding:var(--s-4) var(--pad); scrollbar-width:none}
+  .topics::-webkit-scrollbar{display:none}
+  .start, .all{padding-top:var(--s-48)}
+  .start-g, .grid{grid-template-columns:minmax(0, 1fr); gap:var(--s-24); margin-top:var(--s-24)}
+  .lead-in{padding:var(--s-24)}
+  .lead-in .btn{flex:1 0 100%; justify-content:center}
+  main.blog .sub{margin-top:var(--s-64); padding:var(--s-24)}
+  .sub form{flex-direction:column} .sub input{flex:none} .sub .btn{justify-content:center}
+  .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
+}
+
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a class="logo" href="https://www.historica.org/">
+    <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+         onerror="this.replaceWith(document.createTextNode('Historica'))">
+  </a>
+  <nav class="nav">
+    <a href="index.html" aria-current="page" class="on">Blog</a>
+    <a href="../news-new/index.html">News</a>
+    <a href="../technology-new/index.html">Technology</a>
+    <a href="../maps-new/index.html">Maps</a>
+    <a href="../map-builder-new/index.html">Map Builder</a>
+    <a href="../about-new/index.html">About us</a>
+  </nav>
+  <div class="head-cta">
+    <a class="btn donate" href="../donations-new/index.html" aria-label="Make a Donation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 6.3a4.3 4.3 0 0 1 7.5 2.5C19.5 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg><span>Donate</span></a>
+    <a class="btn solid" href="https://map.historica.org/">Explore the map</a>
+    <!-- Вход (прототип: ?login). Адрес страницы входа в билдере — уточнить у Егора; после входа — возврат сюда. -->
+    <a class="btn login" href="#login" aria-haspopup="dialog">Log in</a>
+    <details class="menu" id="menu">
+      <summary aria-label="Menu" aria-controls="menuPanel">
+        <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </summary>
+      <div class="menu-panel" id="menuPanel">
+        <a class="btn solid menu-explore" href="https://map.historica.org/">Explore the map</a>
+        <hr class="menu-explore">
+        <nav aria-label="Site">
+          <a href="index.html" aria-current="page" class="on">Blog</a>
+          <a href="../news-new/index.html">News</a>
+          <a href="../technology-new/index.html">Technology</a>
+          <a href="../maps-new/index.html">Maps</a>
+          <a href="../map-builder-new/index.html">Map Builder</a>
+          <a href="../about-new/index.html">About us</a>
+        </nav>
+        <hr>
+        <a class="btn" href="../donations-new/index.html">Make a Donation</a>
+      </div>
+    </details>
+    <!-- Пользователь вошёл (прототип: ?user=photo | ?user=initials). Без скриптов скрыт — гость. -->
+    <details class="user" id="user">
+      <summary class="ava" aria-label="Account" aria-controls="userPanel"><span class="ava-i">AM</span></summary>
+      <div class="menu-panel" id="userPanel">
+        <div class="who"><span class="ava" aria-hidden="true"><span class="ava-i">AM</span></span><div><b>Alex Morgan</b><i>alex.morgan@example.com</i></div></div>
+        <hr>
+        <nav aria-label="Account">
+          <a href="#">My maps</a>
+          <a href="#">Account settings</a>
+        </nav>
+        <a class="btn" href="../donations-new/index.html">Make a Donation</a>
+        <hr>
+        <nav><a href="#">Sign out</a></nav>
+      </div>
+    </details>
+  </div>
+</header>
+
+<!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
+<dialog class="auth" id="auth" aria-labelledby="authTitle">
+  <button class="auth-x" type="button" aria-label="Close" data-auth-close>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section data-screen="login">
+    <h2 id="authTitle">Log in</h2>
+    <p>One account for Historica, the map and Map Builder.</p>
+    <form novalidate data-form="login">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="lnk" type="button" data-go="reset">Forgot password?</button></div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Log in</button>
+      </section>
+    </form>
+    <hr>
+    <p class="alt">No account? <button class="lnk" type="button" data-go="signup">Create one</button></p>
+  </section>
+  <section data-screen="reset" hidden>
+    <h2>Reset password</h2>
+    <p>Enter the email of your account. We'll send a link to set a new password.</p>
+    <form novalidate data-form="reset">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Send reset link</button>
+      </section>
+    </form>
+    <p class="alt"><button class="lnk" type="button" data-go="login">Back to Log in</button></p>
+  </section>
+  <section data-screen="sent" hidden>
+    <h2>Check your email</h2>
+    <p>We sent a link to <b data-email></b>. It works for 1 hour. If it's not there, check the spam folder.</p>
+    <button class="btn" type="button" data-go="login">Back to Log in</button>
+  </section>
+  <section data-screen="signup" hidden>
+    <h2>Registration opens soon</h2>
+    <p>Leave your email and we'll write when it opens.</p>
+    <form novalidate data-form="notify">
+      <section>
+        <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn solid" type="submit">Notify me</button>
+      </section>
+    </form>
+    <p class="alt">Want to try now? <a class="lnk" href="https://builder.historica.org/try">Open the demo builder</a></p>
+    <hr>
+    <p class="alt">Have an account? <button class="lnk" type="button" data-go="login">Log in</button></p>
+  </section>
+  <section data-screen="thanks" hidden>
+    <h2>You're on the list</h2>
+    <p>We'll write to <b data-email></b> when registration opens.</p>
+    <button class="btn" type="button" data-auth-close>Close</button>
+  </section>
+</dialog>
+
+<main class="blog">
+  <!-- 1. Заголовок, поиск, автор, темы с числом статей. Поиск идёт по заголовку, описанию, автору, теме и старым меткам сайта.
+       Структура — из макета коллеги, ведущей блог (19 дек 2026). -->
+  <section class="top" aria-labelledby="blog-h">
+    <h1 id="blog-h">Historica Blog</h1>
+    <p class="lead">Articles on how AI and digital methods are changing the study of history. Want to write one? <a href="https://www.historica.org/become-an-author">Become an author</a>.</p>
+    <form class="tools" role="search">
+      <div class="find">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" name="q" placeholder="Search by title or author" aria-label="Search by title or author" autocomplete="off" enterkeyhint="search">
+        <button class="clr" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="pick"><select name="author" aria-label="Author" autocomplete="off"><option value="">All authors</option><option value="Dr. Alexander Tsikhilov">Dr. Alexander Tsikhilov (3)</option><option value="Alexandre Gefen">Alexandre Gefen (1)</option><option value="Alexandre Schoedler">Alexandre Schoedler (1)</option><option value="Anastasia Serbinova">Anastasia Serbinova (4)</option><option value="Andre Gomes">Andre Gomes (1)</option><option value="Angelina Kuhn">Angelina Kuhn (1)</option><option value="Angus Russell">Angus Russell (4)</option><option value="Antonio Origlia &amp; Maria Laura Chiacchio">Antonio Origlia &amp; Maria Laura Chiacchio (1)</option><option value="Arindam Chaturvedi">Arindam Chaturvedi (1)</option><option value="Austin Ford">Austin Ford (2)</option><option value="Chih-Chun Chen">Chih-Chun Chen (1)</option><option value="Crystal Reiss">Crystal Reiss (1)</option><option value="Dr. D. Shravani">Dr. D. Shravani (2)</option><option value="Disha Pramanik">Disha Pramanik (1)</option><option value="Eleni Paipeti">Eleni Paipeti (1)</option><option value="Emma Richmond">Emma Richmond (1)</option><option value="Fedor Ragin">Fedor Ragin (4)</option><option value="Ivan Sysoev">Ivan Sysoev (1)</option><option value="Jack Imberger">Jack Imberger (2)</option><option value="Julianna DeSilvia">Julianna DeSilvia (1)</option><option value="Kaushiki Chowdhury">Kaushiki Chowdhury (1)</option><option value="Ludovica Russo">Ludovica Russo (1)</option><option value="Maiko Sawada">Maiko Sawada (1)</option><option value="Mark Humphries">Mark Humphries (1)</option><option value="Michael Mroz">Michael Mroz (1)</option><option value="Milena Sovic">Milena Sovic (5)</option><option value="Miray Özmutlu">Miray Özmutlu (1)</option><option value="Nikita Balabanov">Nikita Balabanov (3)</option><option value="Noam Bar David">Noam Bar David (1)</option><option value="Othon Viannis">Othon Viannis (1)</option><option value="Patricia Murrieta-Flores">Patricia Murrieta-Flores (1)</option><option value="Ravi Kumar">Ravi Kumar (1)</option><option value="Richard Toye">Richard Toye (1)</option><option value="Roman Chepenko">Roman Chepenko (3)</option><option value="Salvatore Spina">Salvatore Spina (1)</option><option value="Sara Badran">Sara Badran (1)</option><option value="Sarah Guenette">Sarah Guenette (1)</option><option value="Sofia Di Bella">Sofia Di Bella (2)</option><option value="Sofia Ragina">Sofia Ragina (1)</option><option value="Spencer Johnson">Spencer Johnson (3)</option><option value="Tatiana But">Tatiana But (5)</option><option value="Vasiliki Sampa">Vasiliki Sampa (1)</option><option value="Victoria Clark">Victoria Clark (1)</option><option value="Warda Khan">Warda Khan (1)</option></select><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </form>
+    <div class="topics" role="group" aria-label="Topics">
+      <button type="button" data-topic="" aria-pressed="true">All <i>73</i></button>
+      <button type="button" data-topic="maps" aria-pressed="false">Maps &amp; Cartography <i>6</i></button>
+      <button type="button" data-topic="archaeology" aria-pressed="false">Archaeology <i>8</i></button>
+      <button type="button" data-topic="ethics" aria-pressed="false">AI Ethics &amp; Bias <i>17</i></button>
+      <button type="button" data-topic="methods" aria-pressed="false">Methods &amp; Research <i>25</i></button>
+      <button type="button" data-topic="culture" aria-pressed="false">Culture &amp; Education <i>14</i></button>
+      <button type="button" data-topic="project" aria-pressed="false">Project News <i>3</i></button>
+    </div>
+  </section>
+
+  <!-- 2. Start here: три статьи выбирает редактор блога. При поиске, теме или авторе блок скрыт. -->
+  <section class="start" aria-labelledby="start-h">
+    <h2 id="start-h">Start here</h2>
+    <div class="start-g">
+      <a class="it lead-it" href="article.html?a=6000-years-of-human-history-major-historica-map-update">
+        <figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21.png 1540w" sizes="(max-width: 1000px) 100vw, 700px" alt=""></figure>
+        <div class="lead-in"><div class="meta"><span class="tag">Project News</span><span class="min">4 min read</span></div><h3 class="h">6000 Years of Human History: Major Historica Map Update</h3><p class="d">Second edition: improved accuracy, river-based borders, a redesigned interface and faster performance.</p><div class="lead-b"><span class="btn solid">Read the article</span><p class="by"><b>Nikita Balabanov</b><span>Jun 12, 2026</span></p></div></div>
+      </a>
+      <a class="it side-it" href="article.html?a=ai-reading-sanborn-fire-insurance-maps"><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">8 min read</span></div><h3 class="h">How AI Is Helping Researchers Read Sanborn Fire Insurance Maps</h3><p class="d">How researchers use machine learning to analyze Sanborn maps, identify historical buildings, and digitally reconstruct urban neighbourhoods that have disappeared.</p><p class="by"><b>Spencer Johnson</b><span>Oct 30, 2026</span></p></div></a>
+      <a class="it side-it" href="article.html?a=beyond-borders-rethinking-historical-maps"><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">4 min read</span></div><h3 class="h">Beyond Borders: Rethinking Historical Maps</h3><p class="d">Discover how historical maps can distort the past, why borders and territorial changes are more complex than static maps suggest, and how digital mapping tools help historians explore historical events and changing empires over time.</p><p class="by"><b>Emma Richmond</b><span>Oct 7, 2026</span></p></div></a>
+    </div>
+  </section>
+
+  <!-- 3. Все статьи (и три из Start here: они видны только в поиске и темах). По 9, дальше Show more.
+       Без скриптов показаны все. Главная тема у каждой статьи — черновик, data-topic. -->
+  <section class="all" aria-labelledby="all-h">
+    <h2 id="all-h" role="status">More recent articles</h2>
+    <div class="grid">
+      <a class="it" href="article.html?a=ai-reading-sanborn-fire-insurance-maps" data-topic="maps" data-author="Spencer Johnson" data-tags="Historical Maps, Machine Learning Models, Historical Research, Digital Humanities"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6aecced253e2d717a5e7ac2f_Screenshot%202026-11-05%20at%2021.48.02.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6aecced253e2d717a5e7ac2f_Screenshot%202026-11-05%20at%2021.48.02-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6aecced253e2d717a5e7ac2f_Screenshot%202026-11-05%20at%2021.48.02-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6aecced253e2d717a5e7ac2f_Screenshot%202026-11-05%20at%2021.48.02.png 862w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">8 min read</span></div><h3 class="h">How AI Is Helping Researchers Read Sanborn Fire Insurance Maps</h3><p class="d">How researchers use machine learning to analyze Sanborn maps, identify historical buildings, and digitally reconstruct urban neighbourhoods that have disappeared.</p><p class="by"><b>Spencer Johnson</b><span>Oct 30, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=beyond-borders-rethinking-historical-maps" data-topic="maps" data-author="Emma Richmond" data-tags="Mapping, Historical Maps, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6ace1953ff6412e089700528_IMG_0726.PNG" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6ace1953ff6412e089700528_IMG_0726-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6ace1953ff6412e089700528_IMG_0726-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6ace1953ff6412e089700528_IMG_0726-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6ace1953ff6412e089700528_IMG_0726.PNG 1270w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">4 min read</span></div><h3 class="h">Beyond Borders: Rethinking Historical Maps</h3><p class="d">Discover how historical maps can distort the past, why borders and territorial changes are more complex than static maps suggest, and how digital mapping tools help historians explore historical events and changing empires over time.</p><p class="by"><b>Emma Richmond</b><span>Oct 7, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-preserving-history-for-future-generations" data-topic="methods" data-author="Milena Sovic" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6abcde2888c03d83282c2c47_ChatGPT%20Image%20Sep%2030%2C%202026%2C%2001_01_29%20PM.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6abcde2888c03d83282c2c47_ChatGPT%20Image%20Sep%2030%2C%202026%2C%2001_01_29%20PM-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6abcde2888c03d83282c2c47_ChatGPT%20Image%20Sep%2030%2C%202026%2C%2001_01_29%20PM-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6abcde2888c03d83282c2c47_ChatGPT%20Image%20Sep%2030%2C%202026%2C%2001_01_29%20PM-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6abcde2888c03d83282c2c47_ChatGPT%20Image%20Sep%2030%2C%202026%2C%2001_01_29%20PM.png 1536w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">7 min read</span></div><h3 class="h">Before the Present Becomes History: How AI Can Help Future Generations Understand Our Time</h3><p class="d">How AI can help preserve today’s digital records, personal memories, and historical context for future generations and historians.</p><p class="by"><b>Milena Sovic</b><span>Sep 23, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=queen-shiromani-ai-forgotten-womens-resistance" data-topic="culture" data-author="Disha Pramanik" data-tags="History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a83590086323213b672e1d9_Screenshot%202026-08-18%20at%2001.54.54.png" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">7 min read</span></div><h3 class="h">Queen Shiromani: How Artificial Intelligence Can Rewrite Forgotten Histories of Women&#x27;s Resistance</h3><p class="d">Explore how AI and Digital Humanities can help recover the overlooked story of Rani Shiromani, a key leader of the Chuar Rebellion, by connecting fragmented archives, oral histories, maps, and archaeological evidence.</p><p class="by"><b>Disha Pramanik</b><span>Aug 14, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-cultural-heritage-kanazawa" data-topic="ethics" data-author="Maiko Sawada" data-tags="Generative AI, Cultural History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church.JPG" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a57e3f6c5e1ba2aff8b9f6b_Rene%CC%81_Lalique_glass%2C_St_Matthew%27s_Church.JPG 1920w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">3 min read</span></div><h3 class="h">The Luxury of Absence: Algorithmic Friction and the Unmediated Prism in Kanazawa</h3><p class="d">As AI becomes part of museums and cultural heritage, should it interpret art or simply preserve it? This essay introduces Digital Stewardship, arguing that AI should remain a silent custodian—supporting archives and conservation while protecting the unmediated human experience of art through intentional restraint.</p><p class="by"><b>Maiko Sawada</b><span>Jul 13, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=6000-years-of-human-history-major-historica-map-update" data-topic="project" data-author="Nikita Balabanov" data-tags="Historical Maps, News, Generative AI, Mapping"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a30377ff634be12d25b9e6f_Screenshot%202026-06-16%20at%2000.34.21.png 1540w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Project News</span><span class="min">4 min read</span></div><h3 class="h">6000 Years of Human History: Major Historica Map Update</h3><p class="d">Discover the major second edition update to 6,000 Years of Human History, featuring improved historical accuracy, river-based borders, enhanced geography, a redesigned interface, and faster performance. Get a preview of upcoming Towns, Regions, and Interactive Events updates as Historica continues its mission to create the most comprehensive interactive atlas of human civilization.</p><p class="by"><b>Nikita Balabanov</b><span>Jun 12, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-history-truth-responsibility" data-topic="ethics" data-author="Milena Sovic" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a00a418b7f8bdc959400aaa_1735a140-9e4f-4664-b731-0c4fe80f70d0.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a00a418b7f8bdc959400aaa_1735a140-9e4f-4664-b731-0c4fe80f70d0-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a00a418b7f8bdc959400aaa_1735a140-9e4f-4664-b731-0c4fe80f70d0-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a00a418b7f8bdc959400aaa_1735a140-9e4f-4664-b731-0c4fe80f70d0-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a00a418b7f8bdc959400aaa_1735a140-9e4f-4664-b731-0c4fe80f70d0.png 1536w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">When History Speaks Back: AI Simulations and the Responsibility Toward Truth</h3><p class="d">AI simulates historical figures to make history more accessible and engaging in education and cultural projects. It uses historical sources and language models to generate contextual responses. The article explains how to use this in education and historical work.</p><p class="by"><b>Milena Sovic</b><span>May 1, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=simulating-the-past-ethics-of-ai-historical-chatbots" data-topic="ethics" data-author="Milena Sovic" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a073d6134a01f905f383ae8_photo_2026-05-15%2022.40.56.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6a073d6134a01f905f383ae8_photo_2026-05-15%2022.40.56-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6a073d6134a01f905f383ae8_photo_2026-05-15%2022.40.56.jpeg 640w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">Simulating the Past: Ethics of AI Historical Chatbots</h3><p class="d">The article highlights how AI chatbots can make history more engaging and accessible by enabling interactive conversations with historical figures. It emphasizes their potential as innovative educational tools when developed responsibly, with attention to accuracy, transparency, and respect for historical context.</p><p class="by"><b>Milena Sovic</b><span>Apr 14, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=historica-future-of-historical-maps-milestone" data-topic="project" data-author="Nikita Balabanov" data-tags="Historical Maps, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30-p-1600.png 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69c685e6563e18a275193711_image_2026-03-25_13-57-30.png 1915w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Project News</span><span class="min">5 min read</span></div><h3 class="h">Building the Future of Historical Maps: Historica.org’s Latest Milestone</h3><p class="d">A milestone update on Historica.org: from full historical maps (years 1–2000) to AI-driven mapping systems, improved precision, and the upcoming user-powered Map Builder</p><p class="by"><b>Nikita Balabanov</b><span>Mar 1, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-historical-replicas-ethics" data-topic="ethics" data-author="Milena Sovic" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/699d97ccf1af8e75c155179b_Gemini_Generated_Image_608es4608es4608e.jpg 2816w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">Digital Doppelgangers: Authenticity, Consent, and the Myth of Immortality</h3><p class="d">Artificial intelligence enables interactive simulations of historical figures, offering new ways to engage with the past. This article examines their educational potential, the ethical challenges of consent and authenticity, and the importance of transparency and careful curation to preserve historical integrity.</p><p class="by"><b>Milena Sovic</b><span>Jan 30, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=death-of-the-author-again-chatbots-as-authors" data-topic="culture" data-author="Kaushiki Chowdhury" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/698e4b0f7a846dd2946b1a89_photo_2026-02-13%2004.51.02.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/698e4b0f7a846dd2946b1a89_photo_2026-02-13%2004.51.02-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/698e4b0f7a846dd2946b1a89_photo_2026-02-13%2004.51.02-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/698e4b0f7a846dd2946b1a89_photo_2026-02-13%2004.51.02-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/698e4b0f7a846dd2946b1a89_photo_2026-02-13%2004.51.02.jpeg 1280w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">6 min read</span></div><h3 class="h">Death of the Author…Again: Chatbots as Authors</h3><p class="d">Authorship After Accreditation explores how generative AI challenges traditional notions of authorial authority. Drawing on Barthes, Foucault, and contemporary research, the article examines AI’s impact on creativity, ethical responsibility, and public perception, revealing a future where authorship is not replaced but transformed.</p><p class="by"><b>Kaushiki Chowdhury</b><span>Jan 14, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-indian-epigraphy" data-topic="methods" data-author="Arindam Chaturvedi" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/69722adc78bbc81b52a4fe80_2026-01-22%2020.48.44.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/69722adc78bbc81b52a4fe80_2026-01-22%2020.48.44-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69722adc78bbc81b52a4fe80_2026-01-22%2020.48.44.jpg 845w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">6 min read</span></div><h3 class="h">Artificial intelligence and Indian Epigraphy: Problems and Promises</h3><p class="d">As the promising potential of artificial intelligence takes over the world, its induction in studying complex epigraphical corpus of India possesses any revolutionary potential, though not without unique challenges of its own.</p><p class="by"><b>Arindam Chaturvedi</b><span>Jan 6, 2026</span></p></div></a>
+      <a class="it" href="article.html?a=ai-and-historical-mapping-historica-qa" data-topic="project" data-author="Sofia Ragina" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/694a80ce0219c191ee976523_photo_2025-12-23%2013.45.15.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/694a80ce0219c191ee976523_photo_2025-12-23%2013.45.15-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/694a80ce0219c191ee976523_photo_2025-12-23%2013.45.15-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/694a80ce0219c191ee976523_photo_2025-12-23%2013.45.15-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/694a80ce0219c191ee976523_photo_2025-12-23%2013.45.15.jpeg 1266w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Project News</span><span class="min">7 min read</span></div><h3 class="h">Mapping History with AI: Highlights from the Historica.org Conference Q&amp;A</h3><p class="d">This article summarizes an academic seminar at the University of Cambridge, where the Historica team presented a working proof of concept and, through an extended Q&amp;A, discussed how AI-assisted methods support transparent, verifiable historical mapping.</p><p class="by"><b>Sofia Ragina</b><span>Dec 18, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ai-writing-and-the-limits-of-creativity" data-topic="culture" data-author="Milena Sovic" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6936fe4952ecb1e9535c3866_Gemini_Generated_Image_krgepykrgepykrge.jpg 2816w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">5 min read</span></div><h3 class="h">When Machines Learn to Write: Artificial Intelligence and the Limits of Human-Like Creativity</h3><p class="d">A concise analysis of why AI can mimic language but cannot embody meaning, authorship, or cultural memory.</p><p class="by"><b>Milena Sovic</b><span>Nov 25, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ai-and-the-future-of-the-museum-experience" data-topic="culture" data-author="Ludovica Russo" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6928578144add74e45314766_ChatGPT%20Image%20Nov%2027%2C%202025%2C%2008_53_41%20PM.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6928578144add74e45314766_ChatGPT%20Image%20Nov%2027%2C%202025%2C%2008_53_41%20PM-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6928578144add74e45314766_ChatGPT%20Image%20Nov%2027%2C%202025%2C%2008_53_41%20PM-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6928578144add74e45314766_ChatGPT%20Image%20Nov%2027%2C%202025%2C%2008_53_41%20PM.jpg 1075w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">4 min read</span></div><h3 class="h">AI and the Future of the Museum Experience</h3><p class="d">AI is entering museums in practical ways: systems that register visitor behaviour, adjust content, and reorganize the experience in real time. This article looks at how these tools change the museum visit and how attention, interaction, and personalization are evolving.</p><p class="by"><b>Ludovica Russo</b><span>Nov 18, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=teaching-machines-empathy-the-human-lessons-in-war-literature" data-topic="culture" data-author="Warda Khan" data-tags="Generative AI, Historical Events, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159)-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159)-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159)-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/69120df75778b0bbe0e58a58_AI_Artificial_Intelligence_concept_(52917075159).jpg 2560w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">6 min read</span></div><h3 class="h">Teaching Machines Empathy: The Human Lessons in War Literature</h3><p class="d">When war reduces people to numbers, literature restores their faces. This essay reflects on how novels such as The Nightingale, Gone with the Wind, and Half of a Yellow Sun preserve empathy in times when conflict erodes it. Moving from the moral weight of storytelling to the rise of artificial intelligence, it asks whether machines trained on data can ever understand the human cost of suffering. In an age of algorithmic precision, it’s a reminder that intelligence without empathy risks repeating the same blindness that war reveals.</p><p class="by"><b>Warda Khan</b><span>Nov 4, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ai-fictions-historiography-misinformation" data-topic="ethics" data-author="Eleni Paipeti" data-tags="Generative AI, AI Bias, Ethics"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68f63214c19d41ee7f071a72_generated-image-3abdaffb-0771-47c3-a1eb-649918f15a4c.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/68f63214c19d41ee7f071a72_generated-image-3abdaffb-0771-47c3-a1eb-649918f15a4c-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68f63214c19d41ee7f071a72_generated-image-3abdaffb-0771-47c3-a1eb-649918f15a4c-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68f63214c19d41ee7f071a72_generated-image-3abdaffb-0771-47c3-a1eb-649918f15a4c.jpg 1075w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">When AI ‘Fictions’ Redirect History: Generative Models, Historiography and Misinformation</h3><p class="d">This article investigates the epistemic risks generative AI poses for historical research and education. It shows how large language models routinely produce hallucinatory outputs—fabricated references, misattributed quotations, and conflated events—presented with authoritative confidence, potentially misleading scholars and the public. By analyzing these dangers alongside AI’s affordances, it underscores the need for historians to exercise critical verification, methodological caution, and transparency when using AI in historiography and pedagogy.</p><p class="by"><b>Eleni Paipeti</b><span>Oct 29, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=history-data-and-the-role-of-ai-in-research" data-topic="methods" data-author="Nikita Balabanov" data-tags="Generative AI, Historical Research"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68e639f45f8fc985b5b109e3_photo_2025-10-08%2017.16.14.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/68e639f45f8fc985b5b109e3_photo_2025-10-08%2017.16.14-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68e639f45f8fc985b5b109e3_photo_2025-10-08%2017.16.14-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68e639f45f8fc985b5b109e3_photo_2025-10-08%2017.16.14-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68e639f45f8fc985b5b109e3_photo_2025-10-08%2017.16.14.jpeg 1280w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">History, Data, and the Role of AI in Research</h3><p class="d">History is built on data and interpretation rather than fixed standards, which makes unifying research across sources a constant challenge. AI offers useful tools for structuring and connecting fragmented information, but remains unreliable for decision-making. This article examines its practical role, for example, in the Historica Foundation, and reflects on whether future strong AI could one day process history on a larger scale.</p><p class="by"><b>Nikita Balabanov</b><span>Sep 16, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ai-in-historical-research-2025-insights-and-trends" data-topic="methods" data-author="Tatiana But" data-tags="Generative AI, Digital Humanities"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/68d535bad3678214b5544d1e_Catherine_M._Wood_Old_books.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/68d535bad3678214b5544d1e_Catherine_M._Wood_Old_books-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68d535bad3678214b5544d1e_Catherine_M._Wood_Old_books-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68d535bad3678214b5544d1e_Catherine_M._Wood_Old_books-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/68d535bad3678214b5544d1e_Catherine_M._Wood_Old_books.jpg 1600w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">AI in Historical Research: 2025 Insights and Trends</h3><p class="d">AI is transforming historical research, from restoring manuscripts to analysing vast multilingual archives. Yet projects like MAGIC and WOKIE show that while AI speeds up translation and data analysis, interpretation and ethical judgment remain with historians. The result is a collaboration, not a replacement—reshaping how history is studied and shared.</p><p class="by"><b>Tatiana But</b><span>Sep 3, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-minotaur-lives-how-ai-unearthed-truth-from-myth" data-topic="archaeology" data-author="Jack Imberger" data-tags="Archaeology, Generative AI, Cultural History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/689b332bbaf850f5dbce400c_527764623_1815054469407893_721319493027228364_n%20(1).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/689b332bbaf850f5dbce400c_527764623_1815054469407893_721319493027228364_n%20(1)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/689b332bbaf850f5dbce400c_527764623_1815054469407893_721319493027228364_n%20(1).png 720w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">5 min read</span></div><h3 class="h">The Minotaur Lives: How AI Unearthed Truth from Myth</h3><p class="d">Artificial intelligence is opening up new possibilities for archaeology. It can piece together disparate inscriptions, test ideas about the construction of ancient cities, and identify invisible patterns.</p><p class="by"><b>Jack Imberger</b><span>Aug 5, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=dead-kings-revived-via-ai" data-topic="methods" data-author="Jack Imberger" data-tags="Generative AI, Archaeology, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/688356face3b8afdbbaee8d6_520475388_1286790242942950_5459093629036629786_n.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/688356face3b8afdbbaee8d6_520475388_1286790242942950_5459093629036629786_n-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/688356face3b8afdbbaee8d6_520475388_1286790242942950_5459093629036629786_n.jpg 720w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Dead Kings Revived Via AI</h3><p class="d">This article examines how machine learning is being used to translate and interpret historical records once thought unreadable—ranging from the meticulous court annals of Korea’s Joseon Dynasty to the fragmented cuneiform tablets of ancient Mesopotamia.</p><p class="by"><b>Jack Imberger</b><span>Jul 9, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-a-i-as-secret-agent-to-uncover-hidden-archaeological-artefacts" data-topic="archaeology" data-author="Alexandre Schoedler" data-tags="Archaeology, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/687127854fe9bc7b0607ee59_Screenshot%202025-07-11%20at%2021.34.43%20(1).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/687127854fe9bc7b0607ee59_Screenshot%202025-07-11%20at%2021.34.43%20(1)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/687127854fe9bc7b0607ee59_Screenshot%202025-07-11%20at%2021.34.43%20(1)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/687127854fe9bc7b0607ee59_Screenshot%202025-07-11%20at%2021.34.43%20(1).png 1624w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">6 min read</span></div><h3 class="h">The AI as secret agent to uncover hidden archaeological artefacts</h3><p class="d">Since 2016, AI has advanced archaeology by analyzing fragments, deciphering damaged texts, and assisting artifact reconstruction. Interpreting cultural and historical context still needs human expertise. A misattributed gold-bronze ring highlights the ongoing need for expert insight alongside AI tools.</p><p class="by"><b>Alexandre Schoedler</b><span>Jun 30, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=artificial-intelligence-in-archaeology-unveiling-the-past-with-technology" data-topic="archaeology" data-author="Andre Gomes" data-tags="Archaeology, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/683851793dea7e7a44f62932_photo_2025-05-29%2015.25.10.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/683851793dea7e7a44f62932_photo_2025-05-29%2015.25.10-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/683851793dea7e7a44f62932_photo_2025-05-29%2015.25.10-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/683851793dea7e7a44f62932_photo_2025-05-29%2015.25.10.jpeg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">2 min read</span></div><h3 class="h">Artificial Intelligence in Archaeology: Unveiling the Past with Technology</h3><p class="d">AI helps archaeologists analyze satellite images to find hidden sites, predict where to dig, classify artifacts, decipher ancient writings, and reconstruct ruins. It speeds up research and identifies patterns while still relying on human expertise.</p><p class="by"><b>Andre Gomes</b><span>May 28, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=is-creating-a-common-ontology-for-human-history-feasible" data-topic="methods" data-author="Sofia Di Bella" data-tags="Digital Humanities, Generative AI, Ontological Bridges"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/682732fc92cf0601178a679c_1747399320624.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/682732fc92cf0601178a679c_1747399320624-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/682732fc92cf0601178a679c_1747399320624.jpeg 512w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">Is Creating a Common Ontology for Human History Feasible?</h3><p class="d">Ontologies already structure the digital world — but applying them to human history poses deeper challenges. This article explores the promise of a global historical ontology, the political and cultural roadblocks, and whether AI can help us build a shared, inclusive narrative of the past.</p><p class="by"><b>Sofia Di Bella</b><span>May 6, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ais-role-in-preserving-digital-archives" data-topic="methods" data-author="Spencer Johnson" data-tags="Generative AI, Historical Research"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/681cb88c762984dae175e519_Screenshot%202025-05-08%20at%2017.00.11.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/681cb88c762984dae175e519_Screenshot%202025-05-08%20at%2017.00.11-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/681cb88c762984dae175e519_Screenshot%202025-05-08%20at%2017.00.11.png 782w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">AI’s Role in Preserving Digital Archives</h3><p class="d">Digital archives are growing fast, and traditional methods can’t keep up. AI offers new ways to manage, restore, and search vast collections with more speed and accuracy. Projects like the Time Machine and BBC Archives show how powerful these tools can be. But with that power come questions: Who owns the data? What voices are missing? And who gets access to the tech? This piece looks at how AI is changing archiving—and what we need to watch out for.</p><p class="by"><b>Spencer Johnson</b><span>May 2, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=using-deep-research-in-historical-work" data-topic="methods" data-author="Tatiana But" data-tags="AI Bias, Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6814be49ce2a36ab3b42153d_ChatGPT%20Image%20May%202%2C%202025%2C%2003_44_37%20PM%20(1).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6814be49ce2a36ab3b42153d_ChatGPT%20Image%20May%202%2C%202025%2C%2003_44_37%20PM%20(1)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6814be49ce2a36ab3b42153d_ChatGPT%20Image%20May%202%2C%202025%2C%2003_44_37%20PM%20(1)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6814be49ce2a36ab3b42153d_ChatGPT%20Image%20May%202%2C%202025%2C%2003_44_37%20PM%20(1)-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6814be49ce2a36ab3b42153d_ChatGPT%20Image%20May%202%2C%202025%2C%2003_44_37%20PM%20(1).png 1536w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Using Deep Research in Historical Work: Its Impact and Challenges</h3><p class="d">OpenAI’s Deep Research is a new AI tool designed to revolutionize how researchers—especially historians—analyze information, uncover patterns, and generate insights. While it speeds up complex research and shows promise in both academic and personal contexts, it also raises concerns about accuracy, bias, and the limits of AI understanding.</p><p class="by"><b>Tatiana But</b><span>Apr 24, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=from-stone-to-ai-handwriting" data-topic="culture" data-author="Dr. D. Shravani" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67f63a3e31fa1b8e616e78d3_2025-04-09%2011.14.25.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67f63a3e31fa1b8e616e78d3_2025-04-09%2011.14.25-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67f63a3e31fa1b8e616e78d3_2025-04-09%2011.14.25-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67f63a3e31fa1b8e616e78d3_2025-04-09%2011.14.25.jpg 1102w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">5 min read</span></div><h3 class="h">From Stone to Stylus: The Evolution of Handwriting, Its Role in building Civilizations, and Its Relevance in the Era of Artificial Intelligence</h3><p class="d">This article examines the relevance of handwriting in the era of artificial intelligence, its impact on learning and memory, and the transition from essential to optional skills.</p><p class="by"><b>Dr. D. Shravani</b><span>Apr 9, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-im-possibility-of-technological-neutrality" data-topic="ethics" data-author="Sara Badran" data-tags="AI Bias"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc4ce4d044bc388d6ffa18_main-image.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc4ce4d044bc388d6ffa18_main-image-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc4ce4d044bc388d6ffa18_main-image-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc4ce4d044bc388d6ffa18_main-image-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67dc4ce4d044bc388d6ffa18_main-image.jpeg 1200w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">6 min read</span></div><h3 class="h">The (im)possibility of technological neutrality</h3><p class="d">Is technology ever truly neutral? This article dismantles the illusion of objectivity in AI, exposing how systems like DALL-E and the US COMPAS algorithm reinforce racial biases. From erasure to hypervisibility, technology encodes historical inequalities, making neutrality not just improbable but impossible.</p><p class="by"><b>Sara Badran</b><span>Mar 18, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ais-role-in-shaping-future-ethics-who-teaches-ai-right-from-wrong" data-topic="ethics" data-author="Ravi Kumar" data-tags="Generative AI, Ethics"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e5a5a73b8291e53a8de0_2025-03-17%2010.04.00.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e5a5a73b8291e53a8de0_2025-03-17%2010.04.00-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e5a5a73b8291e53a8de0_2025-03-17%2010.04.00-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e5a5a73b8291e53a8de0_2025-03-17%2010.04.00-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67d7e5a5a73b8291e53a8de0_2025-03-17%2010.04.00.jpg 1280w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">AI’s Role in Shaping Future Ethics: Who Teaches AI Right from Wrong?</h3><p class="d">AI is increasingly making life-changing decisions—from hiring to healthcare and criminal justice—but who decides what it considers right and wrong? This article explores the hidden power struggle over AI ethics, the risks of bias, and whether AI can ever develop a truly fair moral framework.</p><p class="by"><b>Ravi Kumar</b><span>Mar 13, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-application-of-artificial-intelligence-in-literary-text-analysis-modern-approaches-and-examples" data-topic="culture" data-author="Anastasia Serbinova" data-tags="AI Identity"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67c0138f2957f0fa2f2fee8e_machinelearning.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67c0138f2957f0fa2f2fee8e_machinelearning-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67c0138f2957f0fa2f2fee8e_machinelearning.jpg 716w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">5 min read</span></div><h3 class="h">The Application of Artificial Intelligence in Literary Text Analysis: Modern Approaches and Examples</h3><p class="d">This article explores AI-driven literary analysis, including authorship attribution, sentiment detection, and poetry translation.</p><p class="by"><b>Anastasia Serbinova</b><span>Feb 26, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-impact-of-ai-on-historiographical-storytelling-and-the-risk-of-a-selective-eurocentric-narrative" data-topic="ethics" data-author="Sofia Di Bella" data-tags="Generative AI, AI Bias"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67a30277030eb4f44ac688d1_jo%20(1).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67a30277030eb4f44ac688d1_jo%20(1)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67a30277030eb4f44ac688d1_jo%20(1)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67a30277030eb4f44ac688d1_jo%20(1).jpg 877w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">3 min read</span></div><h3 class="h">The Impact of AI on Historiographical Storytelling and the Risk of a Selective, Eurocentric Narrative</h3><p class="d">AI is often viewed as an all-knowing oracle, but its understanding of history is shaped by colonial biases. This article examines how AI inherits and reinforces Eurocentric perspectives and why postcolonial studies offer an essential ethical framework for reshaping historical research.</p><p class="by"><b>Sofia Di Bella</b><span>Feb 4, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=from-text-to-geo-map" data-topic="maps" data-author="Roman Chepenko" data-tags="Generative AI, AI Bias"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1)-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1)-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6798df371fa98b42ffea3067_e2f7dccc-e19f-4bea-a0da-5d1b271e%20(1).jpg 1792w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">3 min read</span></div><h3 class="h">From Text to Geo Map</h3><p class="d">Discover how the Historica uses AI to create interactive historical maps. Extracting data from texts, we reveal border shifts, events, and contexts to visualize history dynamically.</p><p class="by"><b>Roman Chepenko</b><span>Jan 28, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=the-future-of-the-study-of-past-in-the-era-of-artificial-intelligence" data-topic="methods" data-author="Dr. D. Shravani" data-tags="AI Identity, AI Bias, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/678a06827944ae9cbf7c8b48_Meithei_manuscript%2C_a_Indian_language.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/678a06827944ae9cbf7c8b48_Meithei_manuscript%2C_a_Indian_language-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/678a06827944ae9cbf7c8b48_Meithei_manuscript%2C_a_Indian_language.jpg 649w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">The future of the study of past in the era of Artificial Intelligence</h3><p class="d">This article examines how artificial intelligence is changing historiography by helping to interpret ancient texts, translate languages, and create new historical narratives. It considers the impact of AI on historical accuracy, the challenges posed by the digital divide, and the evolving future of history writing in a technology-driven world.</p><p class="by"><b>Dr. D. Shravani</b><span>Jan 15, 2025</span></p></div></a>
+      <a class="it" href="article.html?a=ai-powered-preservation-of-endangered-languages" data-topic="culture" data-author="Othon Viannis" data-tags="Archaeology, Digital Humanities, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/674f82098c793246275ebefd_Screenshot%202024-12-04%20at%2012.11.04%20AM.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/674f82098c793246275ebefd_Screenshot%202024-12-04%20at%2012.11.04%20AM-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/674f82098c793246275ebefd_Screenshot%202024-12-04%20at%2012.11.04%20AM-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/674f82098c793246275ebefd_Screenshot%202024-12-04%20at%2012.11.04%20AM-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/674f82098c793246275ebefd_Screenshot%202024-12-04%20at%2012.11.04%20AM.png 1518w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">7 min read</span></div><h3 class="h">AI-Powered Preservation of Endangered Languages</h3><p class="d">This article explores how AI is revolutionizing efforts to preserve endangered languages and protect cultural heritage and diversity.</p><p class="by"><b>Othon Viannis</b><span>Dec 20, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=reimagining-mesoamerican-and-colonial-historical-archaeology-with-ai" data-topic="archaeology" data-author="Patricia Murrieta-Flores" data-tags="Archaeology, Historical Research, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67479a863c045e0fb1cb4e00_660px-Mesoamerica_english.jpg" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">7 min read</span></div><h3 class="h">Reimagining Mesoamerican and Colonial Historical Archaeology with Artificial Intelligence</h3><p class="d">Discover how AI transforms historical research, from deciphering vast colonial archives to mapping forgotten geographies. Using cutting-edge tools like NLP, computer vision, and GIS, researchers uncover hidden narratives in 16th-century documents like the Relaciones Geográficas de Nueva España. This fusion of technology and collaboration with Indigenous communities is reshaping our understanding of history, making the past more accessible.</p><p class="by"><b>Patricia Murrieta-Flores</b><span>Nov 28, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-unexpected-role-in-uncovering-historical-silences" data-topic="methods" data-author="Miray Özmutlu" data-tags="Historical Research, Historical Events"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/673bb0764c4362d900c5db00_unnamed.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/673bb0764c4362d900c5db00_unnamed-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/673bb0764c4362d900c5db00_unnamed.jpg 512w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">Artificial Intelligence’s Unexpected Role in Uncovering Historical Silences</h3><p class="d">This article explores how AI can help address the problem of “historical silence,” where marginalized voices are excluded from narratives. Drawing on Michel-Rolph Trouillot’s framework, it highlights the potential of AI to expose biases and create counter-narratives, amplifying overlooked perspectives such as Indigenous resilience.</p><p class="by"><b>Miray Özmutlu</b><span>Nov 18, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-for-a-cultural-history" data-topic="culture" data-author="Alexandre Gefen" data-tags="History, Cultural History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/672a9e280ccbfd742fe4c867_Untitled%20design%20(1).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/672a9e280ccbfd742fe4c867_Untitled%20design%20(1)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/672a9e280ccbfd742fe4c867_Untitled%20design%20(1)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/672a9e280ccbfd742fe4c867_Untitled%20design%20(1).png 1080w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">9 min read</span></div><h3 class="h">AI for a Cultural History</h3><p class="d">This article explores the cultural history of artificial intelligence, from ancient myths to contemporary advancements. Learn how AlphaGo and GANs emphasize the connections between technology, philosophy, and culture. It advocates for a transcultural understanding of AI, addressing societal anxieties and aspirations in a narrative that humanizes technology.</p><p class="by"><b>Alexandre Gefen</b><span>Nov 5, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=3d-technologies-and-spatial-ai-applications-in-archaeology" data-topic="archaeology" data-author="Noam Bar David" data-tags="Generative AI, Archaeology"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/67193619b73c4687f020c8df_datasm.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/67193619b73c4687f020c8df_datasm-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67193619b73c4687f020c8df_datasm-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/67193619b73c4687f020c8df_datasm.png 1060w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">5 min read</span></div><h3 class="h">3D technologies and spatial AI applications in archaeology</h3><p class="d">This article explores the transformative impact of 3D technologies on archaeological research and documentation. It outlines three primary sensing tools used in modern archaeology: photogrammetry, Lidar scanning, and 3D cameras. Each method&#x27;s strengths and applications are discussed, highlighting their roles in creating accurate digital representations of artifacts, sites, and landscapes. The integration of artificial intelligence in processing 3D models is examined, including element classification and the conversion of outdated maps into vector polygons.</p><p class="by"><b>Noam Bar David</b><span>Oct 22, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=preserving-history-through-modern-technology" data-topic="methods" data-author="Tatiana But" data-tags="History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/670f69ccc85728f342b8e8d6_830161866a2df50828b2c597d1f10ca8.avif" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">6 min read</span></div><h3 class="h">Preserving history through modern technology</h3><p class="d">Digital technologies are transforming cultural heritage preservation, making history more accessible and engaging. From virtual reality experiences to AI-powered restorations, innovative tools are breaking down barriers and allowing deeper connections with historical narratives. Discover the projects and technologies leading this digital revolution in heritage preservation.</p><p class="by"><b>Tatiana But</b><span>Oct 16, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=gen-ai-world-maps" data-topic="maps" data-author="Michael Mroz" data-tags="AI Bias, Digital Humanities, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66fc06405ce0780acfd50946_Untitled%20design%20(3).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66fc06405ce0780acfd50946_Untitled%20design%20(3)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66fc06405ce0780acfd50946_Untitled%20design%20(3)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66fc06405ce0780acfd50946_Untitled%20design%20(3).png 1080w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">5 min read</span></div><h3 class="h">The World Needs Gen-AI World Maps: How the Global South Uses Knowledge Tools That the West Takes For Granted</h3><p class="d">This article explores the potential of conversational AI to revolutionize how we interact with large data sets. Such tools could improve research, learning, and global development by allowing users to create personalized maps and data visualizations.</p><p class="by"><b>Michael Mroz</b><span>Oct 1, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-history-book" data-topic="culture" data-author="Austin Ford" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1)-p-2600.jpg 2600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66f721207e7b03c9402d6ea8_Lewis_and_clark-expedition%20(1).jpg 3000w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">3 min read</span></div><h3 class="h">AI History Book: Bringing History to life as a Social Media</h3><p class="d">AI could transform how we engage with history by creating social media accounts for historical figures. Users could follow explorers like Columbus or Lewis and Clark in real-time, experiencing their journeys through AI-generated posts based on historical data. This innovative approach offers a new, interactive way to explore the past.</p><p class="by"><b>Austin Ford</b><span>Sep 25, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=the-impact-of-eurocentric-bias-in-ai-driven-historical-research" data-topic="ethics" data-author="Angelina Kuhn" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-2600.jpg 2600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias-p-3200.jpg 3200w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e73babc20ab457e1da7929_aibias.jpg 9584w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">3 min read</span></div><h3 class="h">The Impact of Eurocentric Bias in AI-Driven Historical Research</h3><p class="d">Uncover how Eurocentric bias in AI impacts historical research by marginalizing non-Western histories. Learn about the colonial roots of this bias and the need for diverse datasets to ensure accurate and inclusive historical insights.</p><p class="by"><b>Angelina Kuhn</b><span>Sep 13, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=revolutionizing-archival-processing-how-generativeai-can-contribute-to-transcriptions" data-topic="methods" data-author="Spencer Johnson" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66e29eec135dc201d51fba70_Screenshot%202024-09-12%20at%2010.57.05%20AM.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66e29eec135dc201d51fba70_Screenshot%202024-09-12%20at%2010.57.05%20AM-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e29eec135dc201d51fba70_Screenshot%202024-09-12%20at%2010.57.05%20AM-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e29eec135dc201d51fba70_Screenshot%202024-09-12%20at%2010.57.05%20AM-p-1080.png 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66e29eec135dc201d51fba70_Screenshot%202024-09-12%20at%2010.57.05%20AM.png 1198w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">6 min read</span></div><h3 class="h">Revolutionizing Archival Processing: How Generative AI Can Contribute to Transcriptions</h3><p class="d">AI tools like Transkribus and Whisper transform historical transcription by automating handwritten text and speech recognition. These technologies save time and reduce reliance on volunteers, making historical data more accessible for researchers.</p><p class="by"><b>Spencer Johnson</b><span>Sep 11, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=machines-and-art" data-topic="culture" data-author="Antonio Origlia &amp; Maria Laura Chiacchio" data-tags="Generative AI, Machine Learning Models"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66d0b2c7b33d7633dcc42a01_Screenshot%202024-08-29%20at%208.41.03%20PM.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66d0b2c7b33d7633dcc42a01_Screenshot%202024-08-29%20at%208.41.03%20PM-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66d0b2c7b33d7633dcc42a01_Screenshot%202024-08-29%20at%208.41.03%20PM-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66d0b2c7b33d7633dcc42a01_Screenshot%202024-08-29%20at%208.41.03%20PM.png 944w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">7 min read</span></div><h3 class="h">Machines talking about art: language versus communication models</h3><p class="d">Works of visual art are among the first attempts of human beings to express themselves and probably to leave a long-lasting message...</p><p class="by"><b>Antonio Origlia &amp; Maria Laura Chiacchio</b><span>Sep 2, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=the-latest-ai-innovations-in-archaeology" data-topic="archaeology" data-author="Tatiana But" data-tags="Archaeology, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66c3007fcc8cc652cbd1d42c_Ishtar_Gate_-_Pergamon_Museum_-_Joy_of_Museums_-_5.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66c3007fcc8cc652cbd1d42c_Ishtar_Gate_-_Pergamon_Museum_-_Joy_of_Museums_-_5-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66c3007fcc8cc652cbd1d42c_Ishtar_Gate_-_Pergamon_Museum_-_Joy_of_Museums_-_5-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66c3007fcc8cc652cbd1d42c_Ishtar_Gate_-_Pergamon_Museum_-_Joy_of_Museums_-_5-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66c3007fcc8cc652cbd1d42c_Ishtar_Gate_-_Pergamon_Museum_-_Joy_of_Museums_-_5.jpg 1600w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">3 min read</span></div><h3 class="h">The Latest AI Innovations in Archaeology</h3><p class="d">Modern artificial intelligence tools are changing our understanding of ancient civilizations using advanced satellite data and detailed digital models.</p><p class="by"><b>Tatiana But</b><span>Aug 15, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=authorship-and-source-integrity-challenges" data-topic="ethics" data-author="Richard Toye" data-tags="Historical Research, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66bc72fa3b024d4d964acc4f_326c8f20284260d3bf5b2ffede9e7b7a04ef871b.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66bc72fa3b024d4d964acc4f_326c8f20284260d3bf5b2ffede9e7b7a04ef871b-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66bc72fa3b024d4d964acc4f_326c8f20284260d3bf5b2ffede9e7b7a04ef871b.jpg 821w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">2 min read</span></div><h3 class="h">Authorship and Source Integrity Challenges for Future Historians in the Age of AI</h3><p class="d">As AI-generated content becomes more prevalent, historians face new challenges in determining the true authorship and reliability of sources. How will future historians navigate this evolving landscape?</p><p class="by"><b>Richard Toye</b><span>Aug 12, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=history-remastered-from-ancient-ash-to-faded-ink" data-topic="archaeology" data-author="Austin Ford" data-tags="Generative AI, Archaeology"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66abf998536f3143aebbddba_Screenshot%202024-08-02%20at%2012.07.26%20AM.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66abf998536f3143aebbddba_Screenshot%202024-08-02%20at%2012.07.26%20AM-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66abf998536f3143aebbddba_Screenshot%202024-08-02%20at%2012.07.26%20AM-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66abf998536f3143aebbddba_Screenshot%202024-08-02%20at%2012.07.26%20AM.png 846w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">4 min read</span></div><h3 class="h">History Remastered: From Ancient Ash to Faded Ink</h3><p class="d">This article, featuring the University of Kentucky&#x27;s award-winning ancient scrolls-deciphering AI software and the author&#x27;s experiments with AI transcription, reveals how modern technology is bringing new clarity to history. Learn how AI is reimagining our understanding of the past.</p><p class="by"><b>Austin Ford</b><span>Jul 24, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=transforming-historical-maps-with-ai" data-topic="maps" data-author="Roman Chepenko" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66943cc666776b60f650cbd4_photo_2024-07-15%2000.01.48.jpeg" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">2 min read</span></div><h3 class="h">Transforming Historical Maps with AI</h3><p class="d">Learn how AI revolutionizes historical research with interactive tools like GeaCron and Running Reality. Discover how these cutting-edge applications improve the visualization and analysis of historical data, making the past more accessible and engaging for everyone.</p><p class="by"><b>Roman Chepenko</b><span>Jul 16, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=transformation-of-historical-data-through-ai" data-topic="methods" data-author="Roman Chepenko" data-tags="Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/66880712d3259cde91c3957c_photo_2024-07-05%2017.45.23.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/66880712d3259cde91c3957c_photo_2024-07-05%2017.45.23-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66880712d3259cde91c3957c_photo_2024-07-05%2017.45.23-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/66880712d3259cde91c3957c_photo_2024-07-05%2017.45.23.jpeg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Transformation of Historical Data through AI</h3><p class="d">AI brings new life to historical documents. By automating the extraction of addresses from 100,000 historical postcards or converting old maps into satellite images, AI optimizes and reveals new historical facts, making history more accessible and interesting.</p><p class="by"><b>Roman Chepenko</b><span>Jun 25, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-reconstruction-of-historical-figures" data-topic="ethics" data-author="Sarah Guenette" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/664e013403f56cd14ca9e89d_2024-05-22%2017.28.48.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/664e013403f56cd14ca9e89d_2024-05-22%2017.28.48-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/664e013403f56cd14ca9e89d_2024-05-22%2017.28.48-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/664e013403f56cd14ca9e89d_2024-05-22%2017.28.48.jpg 1114w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">4 min read</span></div><h3 class="h">Seeing the faces of history – AI Reconstruction of Historical Figures</h3><p class="d">This article explores how artificial intelligence is changing the way we think about old portraits. Using advanced technology, old images can now be made more realistic, helping us see historical figures in a new light.</p><p class="by"><b>Sarah Guenette</b><span>Jun 12, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=the-future-of-history-in-the-age-of-ai" data-topic="methods" data-author="Victoria Clark" data-tags="Generative AI, Historical Research, Historical Processes"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/664b58c42f46a02346009f23_Screenshot%202024-05-20%20at%204.09.32%20PM_11zon.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/664b58c42f46a02346009f23_Screenshot%202024-05-20%20at%204.09.32%20PM_11zon-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/664b58c42f46a02346009f23_Screenshot%202024-05-20%20at%204.09.32%20PM_11zon.png 928w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">The Future of History in the Age of AI</h3><p class="d">In this feature, the author examines the transformative influence of generative AI on historical scholarship. Discover how this innovative technology is reshaping traditional research methodologies, from data analysis to knowledge dissemination.</p><p class="by"><b>Victoria Clark</b><span>May 15, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=depths-of-history-predictive-analysis-and-the-quest-for-understanding" data-topic="methods" data-author="Vasiliki Sampa" data-tags="Generative AI, Predictive Modelling, Mathematical Models"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6644b11769683f7f5fadfa9f_ChatGPT-historical-research-DALL-E3-banner.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6644b11769683f7f5fadfa9f_ChatGPT-historical-research-DALL-E3-banner-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6644b11769683f7f5fadfa9f_ChatGPT-historical-research-DALL-E3-banner-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6644b11769683f7f5fadfa9f_ChatGPT-historical-research-DALL-E3-banner.jpg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">4 min read</span></div><h3 class="h">Depths of History: Predictive Analysis and the Quest for Understanding</h3><p class="d">Historians are integrating predictive analysis into their research, uncovering hidden patterns in historical data and even forecasting future trends. This approach, notably used to reconstruct ancient texts, presents challenges such as bias and data availability but offers immense potential for deeper historical insights.</p><p class="by"><b>Vasiliki Sampa</b><span>May 3, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-innovations-in-history-teaching-and-mapping" data-topic="culture" data-author="Tatiana But" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/662375baacf4936897007909_A-School-for-Boys-and-Girls-Jan-Steel.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/662375baacf4936897007909_A-School-for-Boys-and-Girls-Jan-Steel-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/662375baacf4936897007909_A-School-for-Boys-and-Girls-Jan-Steel-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/662375baacf4936897007909_A-School-for-Boys-and-Girls-Jan-Steel.jpg 1055w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">4 min read</span></div><h3 class="h">AI Innovations in History Teaching and Mapping</h3><p class="d">In this article, the author explores how AI&#x27;s capabilities in data analysis, virtual reconstructions, and personalized learning reshape historical education, offering new perspectives and fostering greater engagement.</p><p class="by"><b>Tatiana But</b><span>Apr 17, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=orwell-in-the-chatgpt-universe" data-topic="ethics" data-author="Crystal Reiss" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/661d1f487f92714ec10ec732_1600px-San_Martin_Church_-_Civil_War-Era_Ruins_-_Belchite_-_Aragon_-_Spain_-_02_(14557404876).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/661d1f487f92714ec10ec732_1600px-San_Martin_Church_-_Civil_War-Era_Ruins_-_Belchite_-_Aragon_-_Spain_-_02_(14557404876)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/661d1f487f92714ec10ec732_1600px-San_Martin_Church_-_Civil_War-Era_Ruins_-_Belchite_-_Aragon_-_Spain_-_02_(14557404876)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/661d1f487f92714ec10ec732_1600px-San_Martin_Church_-_Civil_War-Era_Ruins_-_Belchite_-_Aragon_-_Spain_-_02_(14557404876)-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/661d1f487f92714ec10ec732_1600px-San_Martin_Church_-_Civil_War-Era_Ruins_-_Belchite_-_Aragon_-_Spain_-_02_(14557404876).jpg 1600w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">7 min read</span></div><h3 class="h">A Contemplation: Orwell in the ChatGPT Universe</h3><p class="d">This article explores the intersection of literature, history, and artificial intelligence through George Orwell&#x27;s experiences during the Spanish Civil War and his enduring views on language and propaganda.</p><p class="by"><b>Crystal Reiss</b><span>Apr 9, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ai-in-history-classrooms" data-topic="culture" data-author="Julianna DeSilvia" data-tags="Generative AI, Digital Humanities, Historical Research"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65fa0a8c7621eead43419eb0_a4c26d16be334145990506b7915d4657.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65fa0a8c7621eead43419eb0_a4c26d16be334145990506b7915d4657-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65fa0a8c7621eead43419eb0_a4c26d16be334145990506b7915d4657-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65fa0a8c7621eead43419eb0_a4c26d16be334145990506b7915d4657.jpg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">5 min read</span></div><h3 class="h">AI in History Classrooms: How Artificial Intelligence can Foster Genuine Learning</h3><p class="d">This article examines the educational implications of using AI in historical research and classroom teaching. Learn how AI is reimagining research methodologies and advancing critical thinking skills and how AI can be used to empower educators and students to navigate the complexities of the past.</p><p class="by"><b>Julianna DeSilvia</b><span>Mar 14, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=human-guided-ai" data-topic="ethics" data-author="Chih-Chun Chen" data-tags="Historical Processes, Digital Humanities, Generative AI, Historical Research"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65ef0a3c0f4a3daab9eb8228_main-image.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65ef0a3c0f4a3daab9eb8228_main-image-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65ef0a3c0f4a3daab9eb8228_main-image-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65ef0a3c0f4a3daab9eb8228_main-image-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65ef0a3c0f4a3daab9eb8228_main-image.jpeg 1200w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">Responsible human-guided AI in extracting and exposing different historical narratives</h3><p class="d">In this blog post, author explores the delicate balance between performance and safety in AI applications, focusing on extracting narratives from school history learning materials. The author discusses responsible AI development, favoring transparency and cautious experimentation.</p><p class="by"><b>Chih-Chun Chen</b><span>Feb 28, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=identity-and-ai" data-topic="ethics" data-author="Angus Russell" data-tags="AI Identity, Machine Learning Models, Digital Humanities"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65e78767139058fb8896947d_Las_Meninas%2C_by_Diego_Vela%CC%81zquez%2C_from_Prado_in_Google_Earth.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65e78767139058fb8896947d_Las_Meninas%2C_by_Diego_Vela%CC%81zquez%2C_from_Prado_in_Google_Earth-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65e78767139058fb8896947d_Las_Meninas%2C_by_Diego_Vela%CC%81zquez%2C_from_Prado_in_Google_Earth-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65e78767139058fb8896947d_Las_Meninas%2C_by_Diego_Vela%CC%81zquez%2C_from_Prado_in_Google_Earth-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65e78767139058fb8896947d_Las_Meninas%2C_by_Diego_Vela%CC%81zquez%2C_from_Prado_in_Google_Earth.jpg 1230w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">6 min read</span></div><h3 class="h">Identity and AI: large language models, group dynamics and community building</h3><p class="d">Do large language models possess any kind of “identity”? On the one hand, such models ostensibly stand apart from the identity formations of human life; on the other, they are trained on texts and images derived from a world that understands identity – both claimed and attributed – as an inherent element in navigating social space. This article addresses how far this tension may undermine some of AI’s grander claims, but nonetheless offers distinct ways of thinking about our position in the world, and our relationship to history.</p><p class="by"><b>Angus Russell</b><span>Feb 23, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=artificial-intelligence-in-archival-and-historical-scholarship" data-topic="methods" data-author="Salvatore Spina" data-tags="Historical Research, Digital Humanities, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65e4925eb4ed57fef012cf43_IMG_7883.JPG" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65e4925eb4ed57fef012cf43_IMG_7883-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65e4925eb4ed57fef012cf43_IMG_7883-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65e4925eb4ed57fef012cf43_IMG_7883.JPG 1016w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Embracing Artificial Intelligence in Archival and Historical Scholarship: A Step Forward in Digitizing the Past</h3><p class="d">This article explores how Artificial Intelligence (AI) is reshaping archival and historical scholarship, focusing on Handwritten Text Recognition (HTR) systems and ChatGPT.</p><p class="by"><b>Salvatore Spina</b><span>Feb 21, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=epistemology-of-historical-discoveries" data-topic="methods" data-author="Angus Russell" data-tags="Generative AI, History, Historical Research, Historical Processes, Mathematical Models"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65c0ab5dfb66526ba4e63c98_65be2bd7e70b0afc4f2fade9_Pythagoras_with_tablet_of_ratios%20(1).jpg" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">6 min read</span></div><h3 class="h">Evaluating history, or solving it? Thoughts on the epistemology of historical “discoveries”</h3><p class="d">This article starts from a recent paper on the application of large language models to mathematical problems, to ask how far “evaluating” and “solving” are conceptually useful in understanding the past. It explores whether the idea of knowledge as “discovery” can be applied to history, and, if so, what that would mean for the parameters invoked by, and applied to, machine learning.</p><p class="by"><b>Angus Russell</b><span>Feb 1, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=art-history-ai-and-axioms" data-topic="culture" data-author="Anastasia Serbinova" data-tags="History, Historical Processes, Ethics, Historical Research"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65b24b6e69a2a19c2ebbbc8f__The_School_of_Athens__by_Raffae-2.jpg 3820w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Culture &amp; Education</span><span class="min">4 min read</span></div><h3 class="h">Art, History, AI, and Axioms</h3><p class="d">Discover the impact of AI on art and history through insightful axioms. Explore ethical considerations, AI&#x27;s role in historical research, and the balance between human and AI capabilities.</p><p class="by"><b>Anastasia Serbinova</b><span>Jan 22, 2024</span></p></div></a>
+      <a class="it" href="article.html?a=ontology-as-the-basis-for-describing-the-history-of-humanity" data-topic="methods" data-author="Anastasia Serbinova" data-tags="Generative AI, History, Digital Humanities, Ontological Bridges"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6581888da05b970358927b28_Christophe_Colomb_devant_le_conseil_de_Salamanque_-_Emanuel_Leutze_-_MBA_Lyon_2014%20(1)%20(1)%20(1).jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6581888da05b970358927b28_Christophe_Colomb_devant_le_conseil_de_Salamanque_-_Emanuel_Leutze_-_MBA_Lyon_2014%20(1)%20(1)%20(1)-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6581888da05b970358927b28_Christophe_Colomb_devant_le_conseil_de_Salamanque_-_Emanuel_Leutze_-_MBA_Lyon_2014%20(1)%20(1)%20(1)-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6581888da05b970358927b28_Christophe_Colomb_devant_le_conseil_de_Salamanque_-_Emanuel_Leutze_-_MBA_Lyon_2014%20(1)%20(1)%20(1)-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6581888da05b970358927b28_Christophe_Colomb_devant_le_conseil_de_Salamanque_-_Emanuel_Leutze_-_MBA_Lyon_2014%20(1)%20(1)%20(1).jpg 1438w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Is it possible to create an ontology that could serve as the basis for describing the history of humanity using AI?</h3><p class="d">Developing an ontology for AI in human history, crucial for a digital footprint, involves interdisciplinary challenges: diverse data, multiple interpretations, expanding datasets, language barriers, standardization issues, and ethical considerations.</p><p class="by"><b>Anastasia Serbinova</b><span>Dec 23, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=digital-footprint-of-human-history" data-topic="methods" data-author="Anastasia Serbinova" data-tags="Historical Research, Digital Humanities, History, Generative AI"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65771bcd4926df41229e72a6_machine%20learnin%201e9ff5b7-56a0-4ab8-bf53-6c37612fb632.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65771bcd4926df41229e72a6_machine%20learnin%201e9ff5b7-56a0-4ab8-bf53-6c37612fb632-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65771bcd4926df41229e72a6_machine%20learnin%201e9ff5b7-56a0-4ab8-bf53-6c37612fb632.jpg 716w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">The Perspective of Academic Historians on Projects Attempting to Use AI to Create The Digital Footprint of Human History</h3><p class="d">In the quest for an unbiased Digital Footprint of Human History, the emphasis is not on achieving a singular, definitive history but on embracing the multitude of human experiences and perspectives. AI, when harnessed to present multiple viewpoints, becomes a catalyst for a more inclusive and dynamic dialogue about the past.</p><p class="by"><b>Anastasia Serbinova</b><span>Dec 11, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=territoriality-borders-maps-historical-research" data-topic="maps" data-author="Angus Russell" data-tags="Historical Research, Historical Processes, Generative AI, History, Digital Humanities"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/655f5c9a3ee0e6fbf61adcda__maps%20in%20histor%200.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/655f5c9a3ee0e6fbf61adcda__maps%20in%20histor%200-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/655f5c9a3ee0e6fbf61adcda__maps%20in%20histor%200.jpg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Maps &amp; Cartography</span><span class="min">7 min read</span></div><h3 class="h">Territoriality, borders, maps: fixity and flexibility in historical research</h3><p class="d">How do maps created fixed points, and what do those points reveal about history? This article explores how the information provided by maps can be rendered flexible and responsive throughAI-generated models, and so open up new avenues of historical research.</p><p class="by"><b>Angus Russell</b><span>Nov 16, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=mckinseys-ai-bias-matrix" data-topic="ethics" data-author="Fedor Ragin" data-tags="History, Generative AI, Machine Learning Models, Ethics"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-1080.jpg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-1600.jpg 1600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-2000.jpg 2000w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice-p-2600.jpg 2600w, https://cdn.prod.website-files.com/646c996dece104b42843d191/653c36b8cabb0238d85b041c_Frans_Francken_(II)_-_Mankind%27s_Eternal_Dilemma_%E2%80%93_The_Choice_Between_Virtue_and_Vice.jpg 3000w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">A Reality Check on McKinsey&#x27;s AI Bias Matrix</h3><p class="d">McKinsey addresses algorithmic bias in AI neatly and structurally but overlooks inherent philosophical paradoxes and complexity dynamics. A multidisciplinary, agile model that incorporates ethical pluralism and continuous adaptation better suits today&#x27;s AI landscape. Revisiting older frameworks is essential due to shifting societal norms and emerging regulations.</p><p class="by"><b>Fedor Ragin</b><span>Nov 14, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=ml-and-history-trust-and-its-implications" data-topic="ethics" data-author="Angus Russell" data-tags="History, Historical Research, Generative AI, Machine Learning Models"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/65327e4ee94f9132305c3ff5_This%20article%20de%201.png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/65327e4ee94f9132305c3ff5_This%20article%20de%201-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65327e4ee94f9132305c3ff5_This%20article%20de%201-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/65327e4ee94f9132305c3ff5_This%20article%20de%201.png 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">5 min read</span></div><h3 class="h">ML and History: Trust and Its Implications</h3><p class="d">The intriguing confluence of machine learning and history, where trust plays a central role. With its historical significance in both medieval and modern contexts influences our understanding of the past. The article discovers the challenges and far-reaching implications of trusting machine learning as effective arbiters of history.</p><p class="by"><b>Angus Russell</b><span>Oct 20, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=the-unfreedom-of-choice" data-topic="methods" data-author="Fedor Ragin" data-tags="History, Incomplete Knowledge, Predetermined World, Determinism"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/652933231c309ba460e64090_Du%CC%88rer_Melancholia_I.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/652933231c309ba460e64090_Du%CC%88rer_Melancholia_I-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/652933231c309ba460e64090_Du%CC%88rer_Melancholia_I-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/652933231c309ba460e64090_Du%CC%88rer_Melancholia_I.jpg 942w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">2 min read</span></div><h3 class="h">The Unfreedom of Choice</h3><p class="d">Incomplete knowledge of history shapes strategic advantage and de facto freedom in a deterministic world. The tension between predestination and free will resolves through the sustaining power of historical ignorance.</p><p class="by"><b>Fedor Ragin</b><span>Oct 13, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=generative-ai-digital-history-revolution" data-topic="methods" data-author="Mark Humphries" data-tags="Generative AI, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6502c9e1844722796efd9b81_IMG_0689%20(1).PNG" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6502c9e1844722796efd9b81_IMG_0689%20(1)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6502c9e1844722796efd9b81_IMG_0689%20(1)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6502c9e1844722796efd9b81_IMG_0689%20(1).PNG 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">5 min read</span></div><h3 class="h">Generative AI and the (Tame) Digital History Revolution</h3><p class="d">What is the transformative potential of generative AI like ChatGPT in historical research? Beyond its writing abilities, generative AI can analyze data, summarize text, and create visual aids like graphs and charts. This technology promises to revolutionize historical research, simplifying data processing and opening new avenues for exploration in the digital era of history.</p><p class="by"><b>Mark Humphries</b><span>Sep 14, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=hallucinations-in-generative-ai-models" data-topic="ethics" data-author="Ivan Sysoev" data-tags="Generative AI, Digital Humanities"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/6502ccd0cbe99200fdf6a308_Computer%20haluci%200%20(2).png" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/6502ccd0cbe99200fdf6a308_Computer%20haluci%200%20(2)-p-500.png 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6502ccd0cbe99200fdf6a308_Computer%20haluci%200%20(2)-p-800.png 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/6502ccd0cbe99200fdf6a308_Computer%20haluci%200%20(2).png 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">AI Ethics &amp; Bias</span><span class="min">3 min read</span></div><h3 class="h">Hallucinations in Generative AI Models</h3><p class="d">Discover the mathematical underpinnings behind AI hallucinations and the significance of latent spaces. Despite the ability to handle vast datasets efficiently, generative models sometimes produce &quot;hallucinations,&quot; creative but inaccurate outputs.</p><p class="by"><b>Ivan Sysoev</b><span>Sep 12, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=cliodynamics-and-mathematical-models-in-history-part-3" data-topic="methods" data-author="Dr. Alexander Tsikhilov" data-tags="Mathematical Models, Cliodynamics, Historical Processes"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbc28f6e26164c78ed7ab0_731px-Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbc28f6e26164c78ed7ab0_731px-Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbc28f6e26164c78ed7ab0_731px-Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg 731w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Cliodynamics and Mathematical Models in History. Part 3</h3><p class="d">Artzrouni and Komlos&#x27;s 1996 spatial model visually represents territorial dynamics in Europe from 500 to 1800 AD using a grid system. The model underscores the influence of a state&#x27;s border position and suggests coastal countries form more predictably than inland ones. However, it highlights the limitations of solely using geopolitical mechanisms to predict empire dynamics. Turchin believes other factors, like Ibn Khaldun&#x27;s concept of &quot;asabiyyah&quot; (collective solidarity), play a significant role in empire rise and fall.</p><p class="by"><b>Dr. Alexander Tsikhilov</b><span>Aug 17, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=cliodynamics-and-mathematical-models-in-history-part-2" data-topic="methods" data-author="Dr. Alexander Tsikhilov" data-tags="Cliodynamics, Mathematical Models, Historical Processes"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbbe372e7f2a51ecf12193_A_Hippopotamus_and_Crocodile_Hunt_P5296.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbbe372e7f2a51ecf12193_A_Hippopotamus_and_Crocodile_Hunt_P5296-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbbe372e7f2a51ecf12193_A_Hippopotamus_and_Crocodile_Hunt_P5296-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbbe372e7f2a51ecf12193_A_Hippopotamus_and_Crocodile_Hunt_P5296.jpg 1024w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">3 min read</span></div><h3 class="h">Cliodynamics and Mathematical Models in History. Part 2</h3><p class="d">Peter Turchin utilizes the Lotka-Volterra (predator-prey) equation, originally designed to model population dynamics between predators and their prey, to understand the complexities of medieval agrarian states. These states, according to Turchin, can be viewed as oscillating systems influenced by variables like territory size and military success. Drawing from Randall Collins&#x27; geopolitical theory, Turchin identifies key parameters such as geopolitical resources, logistic loads, and peripheral position. The interplay of these variables results in non-linear relationships between territory size and rate of change, suggesting there&#x27;s an equilibrium point beyond which territorial expansion becomes inefficient for the state.</p><p class="by"><b>Dr. Alexander Tsikhilov</b><span>Aug 10, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=ontological-bridges-fusing-archaeology-digital-technology-and-ai-for-a-comprehensive-view-of-history" data-topic="archaeology" data-author="Fedor Ragin" data-tags="Unit of Stratigraphy (US), Units of Topography (UT), Ontological Bridges, Archaeology, History"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbb890b6872891c86bd748_Bonaparte.jpeg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbb890b6872891c86bd748_Bonaparte-p-500.jpeg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbb890b6872891c86bd748_Bonaparte-p-800.jpeg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbb890b6872891c86bd748_Bonaparte-p-1080.jpeg 1080w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64dbb890b6872891c86bd748_Bonaparte.jpeg 1121w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Archaeology</span><span class="min">3 min read</span></div><h3 class="h">Ontological Bridges: Fusing Archaeology, Digital Technology, and AI for a Comprehensive View of History</h3><p class="d">The University of Barcelona&#x27;s team is exploring how combining AI, digital technology, and archaeological methods can provide a deeper understanding of history. Their research introduces concepts like Units of Topography and Actor to enrich archaeological standards. This approach aims to make history more accessible and better understood through modern technology while valuing human interpretation.</p><p class="by"><b>Fedor Ragin</b><span>Aug 3, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=cliodynamics-and-mathematical-models-in-history-part-1" data-topic="methods" data-author="Dr. Alexander Tsikhilov" data-tags="History, Cliodynamics, Mathematical Models, Predictive Modelling, Historical Processes"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64d3399677f2eb0c0a729933_606px-Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/64d3399677f2eb0c0a729933_606px-Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64d3399677f2eb0c0a729933_606px-Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg 606w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">2 min read</span></div><h3 class="h">Cliodynamics and Mathematical Models in History. Part 1</h3><p class="d">Introduced by Peter Turchin in 2003, cliodynamics uses mathematical models to analyze long-term historical trends. Drawing from the concept of “asabiyyah” (social solidarity), Turchin focused on medieval agrarian societies, using differential equations and multi-agent modeling. He identified various growth patterns in state dynamics and emphasized the need for negative feedback in models, highlighting the cyclical nature of historical growth and decline.</p><p class="by"><b>Dr. Alexander Tsikhilov</b><span>Jul 27, 2023</span></p></div></a>
+      <a class="it" href="article.html?a=predicting-the-past-harnessing-event-prediction-techniques-for-historical-research" data-topic="methods" data-author="Fedor Ragin" data-tags="Predictive Modelling, Historical Events"><figure class="fig"><img src="https://cdn.prod.website-files.com/646c996dece104b42843d191/64c8c2d8de9f3c765671ca41_967px-Titian_-_Allegorie_der_Zeit.jpg" srcset="https://cdn.prod.website-files.com/646c996dece104b42843d191/64c8c2d8de9f3c765671ca41_967px-Titian_-_Allegorie_der_Zeit-p-500.jpg 500w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64c8c2d8de9f3c765671ca41_967px-Titian_-_Allegorie_der_Zeit-p-800.jpg 800w, https://cdn.prod.website-files.com/646c996dece104b42843d191/64c8c2d8de9f3c765671ca41_967px-Titian_-_Allegorie_der_Zeit.jpg 967w" sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 400px" alt="" loading="lazy"></figure><div class="txt"><div class="meta"><span class="tag">Methods &amp; Research</span><span class="min">2 min read</span></div><h3 class="h">Predicting the Past: Harnessing Event Prediction Techniques for Historical Research</h3><p class="d">In an era fuelled by the might of big data, the question arises: can the blossoming field of event prediction enrich the realm of historical research? Delving into this interdisciplinary area, while recognizing its inherent complexities and potential setbacks, could be a stride towards constructing a higher quality historical timeline.</p><p class="by"><b>Fedor Ragin</b><span>Jul 20, 2023</span></p></div></a>
+    </div>
+    <div class="none" hidden><p></p><button class="btn" type="button">Show all articles</button></div>
+    <div class="more"><p></p><button class="btn" type="button">Show more</button></div>
+  </section>
+
+  <!-- 4. Подписка — как в новости; сервера нет: верная почта показывает «спасибо» -->
+  <section class="sub" aria-labelledby="sub-h">
+    <div><h2 id="sub-h">One email a month</h2>
+    <p>New map periods, the best articles and what we are building at Historica.</p></div>
+    <div><form novalidate>
+      <input type="email" name="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" required>
+      <button class="btn solid" type="submit">Subscribe</button>
+    </form>
+    <p class="err" role="alert" hidden></p>
+    <p class="note">No spam. Unsubscribe any time.</p>
+    <p class="done" role="status" hidden>Thanks! We’ll write once a month.</p></div>
+  </section>
+
+  <!-- 5. Финал — как в About us, Technology и News -->
+  <section class="outro">
+    <img class="outro-map" src="../map-builder-new/media/style-custom.jpg" alt="" loading="lazy">
+    <h2>See the history behind the articles</h2>
+    <p>Open the map and travel through 6,000 years of borders.</p>
+    <div class="actions"><a class="btn solid" href="https://map.historica.org/">Explore the map</a></div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-top">
+    <a class="foot-logo" href="https://www.historica.org/">
+      <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
+           onerror="this.replaceWith(document.createTextNode('Historica'))">
+    </a>
+    <nav class="foot-nav">
+      <a href="index.html" aria-current="page" class="on">Blog</a>
+      <a href="../news-new/index.html">News</a>
+      <a href="../technology-new/index.html">Technology</a>
+      <a href="../maps-new/index.html">Maps</a>
+      <a href="../map-builder-new/index.html">Map Builder</a>
+      <a href="../about-new/index.html">About us</a>
+      <a href="https://www.historica.org/contacts">Contact us</a>
+      <a class="foot-donate" href="../donations-new/index.html">Make a Donation</a>
+    </nav>
+    <!-- иконки — те же, что на сайте (X/Twitter, LinkedIn, Reddit, Facebook) -->
+    <div class="foot-social">
+      <a href="https://twitter.com/historica_org" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.9728 6.7174C20.5084 7.33692 19.947 7.87733 19.3103 8.31776C19.3103 8.47959 19.3103 8.64142 19.3103 8.81225C19.3154 11.7511 18.1415 14.5691 16.0518 16.6345C13.962 18.6999 11.1312 19.8399 8.19405 19.7989C6.49599 19.8046 4.81967 19.4169 3.29642 18.6661C3.21428 18.6302 3.16131 18.549 3.16162 18.4593V18.3604C3.16162 18.2313 3.26623 18.1267 3.39527 18.1267C5.06442 18.0716 6.67402 17.4929 7.99634 16.4724C6.48553 16.4419 5.12619 15.5469 4.5006 14.1707C4.46901 14.0956 4.47884 14.0093 4.52657 13.9432C4.57429 13.8771 4.653 13.8407 4.73425 13.8471C5.19342 13.8932 5.65718 13.8505 6.1002 13.7212C4.43239 13.375 3.17921 11.9904 2.99986 10.2957C2.99349 10.2144 3.02992 10.1357 3.096 10.0879C3.16207 10.0402 3.24824 10.0303 3.32338 10.062C3.77094 10.2595 4.25409 10.3635 4.74324 10.3676C3.28184 9.40846 2.65061 7.58405 3.20655 5.92622C3.26394 5.76513 3.40181 5.64612 3.5695 5.61294C3.73718 5.57975 3.90996 5.63728 4.02432 5.76439C5.99639 7.86325 8.70604 9.11396 11.5819 9.25279C11.5083 8.95885 11.4721 8.65676 11.4741 8.35372C11.501 6.76472 12.4842 5.34921 13.9634 4.76987C15.4425 4.19054 17.1249 4.56203 18.223 5.71044C18.9714 5.56785 19.695 5.31645 20.3707 4.96421C20.4202 4.93331 20.483 4.93331 20.5325 4.96421C20.5634 5.01373 20.5634 5.07652 20.5325 5.12604C20.2052 5.87552 19.6523 6.50412 18.9509 6.92419C19.5651 6.85296 20.1685 6.70807 20.7482 6.49264C20.797 6.45942 20.8611 6.45942 20.9099 6.49264C20.9508 6.51134 20.9814 6.54711 20.9935 6.59042C21.0056 6.63373 20.998 6.68018 20.9728 6.7174Z"/></svg></a>
+      <a href="https://www.linkedin.com/company/historica-foundation/" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3ZM8 18C8.27614 18 8.5 17.7761 8.5 17.5V10.5C8.5 10.2239 8.27614 10 8 10H6.5C6.22386 10 6 10.2239 6 10.5V17.5C6 17.7761 6.22386 18 6.5 18H8ZM7.25 9C6.42157 9 5.75 8.32843 5.75 7.5C5.75 6.67157 6.42157 6 7.25 6C8.07843 6 8.75 6.67157 8.75 7.5C8.75 8.32843 8.07843 9 7.25 9ZM17.5 18C17.7761 18 18 17.7761 18 17.5V12.9C18.0325 11.3108 16.8576 9.95452 15.28 9.76C14.177 9.65925 13.1083 10.1744 12.5 11.1V10.5C12.5 10.2239 12.2761 10 12 10H10.5C10.2239 10 10 10.2239 10 10.5V17.5C10 17.7761 10.2239 18 10.5 18H12C12.2761 18 12.5 17.7761 12.5 17.5V13.75C12.5 12.9216 13.1716 12.25 14 12.25C14.8284 12.25 15.5 12.9216 15.5 13.75V17.5C15.5 17.7761 15.7239 18 16 18H17.5Z"/></svg></a>
+      <a href="https://www.reddit.com/user/historicaorg/" aria-label="Reddit"><img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/64df235ba14e68ae368e3a6a_Social%20Icons.svg" alt="" onerror="this.parentNode.remove()"></a>
+      <a href="https://www.facebook.com/historica.org" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 6H13.5C12.9477 6 12.5 6.44772 12.5 7V10H16.5C16.6137 9.99748 16.7216 10.0504 16.7892 10.1419C16.8568 10.2334 16.8758 10.352 16.84 10.46L16.1 12.66C16.0318 12.8619 15.8431 12.9984 15.63 13H12.5V20.5C12.5 20.7761 12.2761 21 12 21H9.5C9.22386 21 9 20.7761 9 20.5V13H7.5C7.22386 13 7 12.7761 7 12.5V10.5C7 10.2239 7.22386 10 7.5 10H9V7C9 4.79086 10.7909 3 13 3H16.5C16.7761 3 17 3.22386 17 3.5V5.5C17 5.77614 16.7761 6 16.5 6Z"/></svg></a>
+    </div>
+  </div>
+  <div class="foot-line"></div>
+  <!-- Подложка карты не Historica, а Esri: подпись обязательна по условиям,
+       на самой карте её не видно, поэтому она здесь -->
+  <div class="foot-bottom">
+    <span>© 2026 Historica Foundation SA. All rights reserved.</span>
+    <span>Basemap © Esri</span>
+    <a href="https://www.historica.org/privacy-policy">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+/* Меню шапки. Открывает его сам <details> (работает и без скриптов);
+   здесь — закрытие кликом мимо, Escape, по ссылке, при расширении окна,
+   плавное закрытие, aria-expanded и фокус. */
+(function(){
+  /* Два меню шапки — сайт (бургер) и профиль (кружок) — устроены одинаково.
+     Открыто только одно: открыли второе — первое закрывается. */
+  var menus = [document.getElementById("menu"), document.getElementById("user")];
+  var labels = {menu:["Menu", "Close menu"], user:["Account", "Close account menu"]};
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menus.forEach(function(menu){
+    var btn = menu.querySelector("summary"), lb = labels[menu.id];
+    function sync(){ btn.setAttribute("aria-expanded", menu.open ? "true" : "false"); btn.setAttribute("aria-label", menu.open ? lb[1] : lb[0]); }
+    function close(focusBtn){
+      if(!menu.open || menu.classList.contains("closing")) return;
+      if(focusBtn) btn.focus();
+      if(reduce.matches){ menu.open = false; return; }
+      menu.classList.add("closing");
+      setTimeout(function(){ menu.classList.remove("closing"); menu.open = false; }, 120);
+    }
+    menu._close = close;
+    btn.addEventListener("click", function(e){ if(menu.open){ e.preventDefault(); close(false); } });
+    menu.addEventListener("toggle", function(){
+      sync();
+      if(menu.open){
+        menus.forEach(function(m){ if(m !== menu && m.open){ m.classList.remove("closing"); m.open = false; } });
+        var cur = menu.querySelector(".menu-panel a"); if(cur && document.activeElement === btn && btn.matches(":focus-visible")) cur.focus();
+      }
+    });
+    document.addEventListener("click", function(e){ if(menu.open && !menu.contains(e.target)) close(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menu.open){ e.preventDefault(); close(true); } });
+    /* Tab увёл фокус за последний пункт — меню больше не нужно */
+    menu.addEventListener("focusout", function(e){ if(e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+    menu.querySelectorAll(".menu-panel a").forEach(function(a){ a.addEventListener("click", function(){ close(false); }); });
+    sync();
+  });
+  /* окно растянули — кнопка меню спряталась, открытое меню закрываем без анимации */
+  window.addEventListener("resize", function(){
+    menus.forEach(function(m){ if(m.open && !m.offsetWidth){ m.classList.remove("closing"); m.open = false; } });
+  });
+  /* Вошедший переходит Maps ↔ Map Builder — состояние идёт с ним
+     (ссылки на соседний файл в той же папке) */
+  if(location.search && /\b(signed-in|guest-login)\b/.test(document.documentElement.className)){
+    document.querySelectorAll('a[href$=".html"]').forEach(function(a){
+      var h = a.getAttribute("href"); if(!/^[a-z]+:/i.test(h)) a.setAttribute("href", h + location.search);
+    });
+  }
+})();
+</script>
+<script>
+/* Окно входа (прототип, ?login). Сервера нет: верная форма «входит» —
+   страница открывается заново с ?user=initials вместо ?login, как будто
+   пользователь вошёл и вернулся туда же. Пароль «wrong» показывает ошибку
+   неверного входа; пустые поля и почта без @ — ошибки у формы. */
+(function(){
+  var dlg = document.getElementById("auth"); if(!dlg || !dlg.showModal) return;
+  var screens = dlg.querySelectorAll("[data-screen]");
+  function go(name){
+    screens.forEach(function(s){ s.hidden = s.getAttribute("data-screen") !== name; });
+    var cur = dlg.querySelector('[data-screen="' + name + '"]');
+    var f = cur.querySelector("input, .btn"); if(f) f.focus();
+  }
+  function err(form, text, field){
+    var e = form.querySelector(".err");
+    form.querySelectorAll("input").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    if(!text){ e.hidden = true; return; }
+    e.textContent = text; e.hidden = false;
+    if(field){ field.setAttribute("aria-invalid", "true"); field.focus(); }
+  }
+  var okEmail = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  document.querySelectorAll("a.login").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); go("login"); dlg.showModal(); });
+  });
+  dlg.addEventListener("click", function(e){
+    if(e.target === dlg){ dlg.close(); return; } // клик по затемнению
+    var g = e.target.closest("[data-go]"); if(g){ go(g.getAttribute("data-go")); return; }
+    if(e.target.closest("[data-auth-close]")) dlg.close();
+  });
+  dlg.addEventListener("close", function(){
+    dlg.querySelectorAll("form").forEach(function(f){ f.reset(); err(f, ""); });
+    dlg.querySelectorAll(".busy").forEach(function(b){ b.classList.remove("busy"); });
+  });
+  dlg.querySelectorAll("form").forEach(function(form){
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var kind = form.getAttribute("data-form");
+      var email = form.elements.email, pass = form.elements.password;
+      if(!email.value.trim()) return err(form, "Enter your email.", email);
+      if(!okEmail(email.value.trim())) return err(form, "This doesn't look like an email address.", email);
+      if(pass && !pass.value) return err(form, "Enter your password.", pass);
+      err(form, "");
+      var btn = form.querySelector(".btn"); btn.classList.add("busy");
+      setTimeout(function(){
+        btn.classList.remove("busy");
+        dlg.querySelectorAll("[data-email]").forEach(function(b){ b.textContent = email.value.trim(); });
+        if(kind === "login"){
+          if(pass.value === "wrong") return err(form, "Email or password is incorrect.", pass);
+          var q = /[?&]login\b/.test(location.search) ? location.search.replace(/([?&])login\b(=[^&]*)?/, "$1user=initials")
+            : (location.search ? location.search + "&" : "?") + "user=initials";
+          location.search = q;
+        } else go(kind === "reset" ? "sent" : "thanks");
+      }, 600);
+    });
+  });
+})();
+</script>
+<script>
+/* Поиск, автор, темы, Show more. Выбор хранится в адресе после # — ссылкой на тему или автора можно
+   делиться. Сколько статей раскрыто — в history.state: «назад» из статьи возвращает на то же место. */
+(function(){
+  var main=document.querySelector("main.blog"); if(!main) return;
+  var PAGE=9, shown=PAGE, state={q:"", topic:"", author:""};
+  var form=main.querySelector(".tools"), q=form.elements.q, who=form.elements.author, clr=main.querySelector(".clr");
+  var chips=[].slice.call(main.querySelectorAll(".topics button"));
+  var start=main.querySelector(".start"), grid=main.querySelector(".grid"), head=main.querySelector("#all-h");
+  var none=main.querySelector(".none"), more=main.querySelector(".more");
+  var fold=function(s){ return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\u2018\u2019]/g,"'"); };
+  var inStart={}; start.querySelectorAll("a.it").forEach(function(a){ inStart[a.href]=1; });
+  var cards=[].slice.call(grid.children).map(function(el){
+    return {el:el, topic:el.getAttribute("data-topic"), author:el.getAttribute("data-author"), start:!!inStart[el.href],
+      text:fold(el.textContent+" "+el.getAttribute("data-tags"))}; });
+  var topicOf=function(c){ return c.getAttribute("data-topic"); };
+  var name=function(t){ return chips.filter(function(c){ return topicOf(c)===t; })[0].firstChild.data.trim(); };
+
+  function render(){
+    var words=fold(state.q).split(/\s+/).filter(Boolean), home=!words.length && !state.topic && !state.author;
+    /* сначала поиск и автор — по ним считаются числа на темах, потом тема */
+    var found=cards.filter(function(c){ return (!state.author || c.author===state.author) && words.every(function(w){ return c.text.indexOf(w)>=0; }); });
+    var list=found.filter(function(c){ return home ? !c.start : !state.topic || c.topic===state.topic; });
+    cards.forEach(function(c){ c.el.hidden=true; });
+    list.forEach(function(c,i){ c.el.hidden=i>=shown; });
+    start.hidden=!home; grid.hidden=!list.length; none.hidden=!!list.length; more.hidden=list.length<=shown;
+    more.querySelector("p").textContent="Showing "+Math.min(shown, list.length)+" of "+list.length;
+    var what=(state.topic ? " in "+name(state.topic) : "")+(state.author ? " by "+state.author : "")+(words.length ? " for “"+state.q.trim()+"”" : "");
+    head.textContent=home ? "More recent articles" : !list.length ? "Nothing found" : list.length+(list.length===1 ? " article" : " articles")+what;
+    none.querySelector("p").textContent="No articles"+what+". Try another word, topic or author.";
+    clr.hidden=!state.q;
+    chips.forEach(function(c){ var t=topicOf(c), n=t ? found.filter(function(x){ return x.topic===t; }).length : found.length;
+      c.querySelector("i").textContent=n; c.classList.toggle("zero", !n); c.setAttribute("aria-pressed", t===state.topic ? "true" : "false"); });
+  }
+  function save(){
+    var p=[]; if(state.topic) p.push("topic="+state.topic); if(state.author) p.push("author="+encodeURIComponent(state.author));
+    if(state.q.trim()) p.push("q="+encodeURIComponent(state.q.trim()));
+    try{ history.replaceState({shown:shown}, "", p.length ? "#"+p.join("&") : location.pathname+location.search); }catch(e){}
+  }
+  function load(){
+    state={q:"", topic:"", author:""};
+    location.hash.slice(1).split("&").forEach(function(kv){ var i=kv.indexOf("="), k=kv.slice(0,i), v;
+      try{ v=decodeURIComponent(kv.slice(i+1)); }catch(e){ return; }
+      if(k==="q") state.q=v;
+      if(k==="topic" && chips.some(function(c){ return topicOf(c)===v; })) state.topic=v;
+      if(k==="author" && cards.some(function(c){ return c.author===v; })) state.author=v; });
+    q.value=state.q; who.value=state.author; shown=(history.state && history.state.shown) || PAGE; render();
+  }
+  function change(){ shown=PAGE; render(); save(); grid.classList.add("on"); }
+  q.addEventListener("input", function(){ state.q=q.value; change(); });
+  clr.addEventListener("click", function(){ q.value=state.q=""; change(); q.focus(); });
+  who.addEventListener("change", function(){ state.author=who.value; change(); });
+  form.addEventListener("submit", function(e){ e.preventDefault(); q.blur(); });
+  chips.forEach(function(c){ c.addEventListener("click", function(){ state.topic=topicOf(c); change(); }); });
+  none.querySelector("button").addEventListener("click", function(){ q.value=state.q=""; who.value=state.author=""; state.topic=""; change(); q.focus(); });
+  more.querySelector("button").addEventListener("click", function(){
+    var from=shown; shown+=PAGE; render(); save();
+    /* фокус — на первую новую статью: иначе с клавиатуры пришлось бы идти назад */
+    var next=[].slice.call(grid.children).filter(function(el){ return !el.hidden; })[from]; if(next) next.focus({preventScroll:true});
+  });
+  addEventListener("hashchange", load);
+  load();
+
+  /* подписка (прототип) — как в новости */
+  var sub=main.querySelector(".sub"), sf=sub.querySelector("form"), se=sub.querySelector(".err"), si=sf.elements.email;
+  function serr(t){ se.textContent=t||""; se.hidden=!t; if(t){ si.setAttribute("aria-invalid","true"); si.focus(); } else si.removeAttribute("aria-invalid"); }
+  sf.addEventListener("submit", function(e){
+    e.preventDefault(); var v=si.value.trim();
+    if(!v) return serr("Enter your email.");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return serr("This doesn't look like an email address.");
+    serr(""); var b=sf.querySelector(".btn"); b.classList.add("busy");
+    setTimeout(function(){ sf.hidden=true; sub.querySelector(".note").hidden=true; sub.querySelector(".done").hidden=false; }, 600);
+  });
+
+  /* сборка экранов — как в News: проверка по прокрутке, не IntersectionObserver (молчит в фоновой вкладке) */
+  var secs=[];
+  function mark(sec, parts, now){
+    sec.classList.add("asm");
+    if(parts) sec.querySelectorAll(parts).forEach(function(el){ el.classList.add("asm-a"); }); else sec.classList.add("asm-a");
+    if(now) requestAnimationFrame(function(){ requestAnimationFrame(function(){ sec.classList.add("on"); }); }); else secs.push(sec);
+  }
+  mark(main.querySelector(".top"), ":scope > *", true);
+  mark(start.querySelector(".start-g"), ":scope > *", true);
+  mark(grid, ":scope > *", !start.offsetHeight);
+  mark(sub, ""); mark(main.querySelector(".outro"), "");
+  var left=secs.slice();
+  function check(){ var line=innerHeight*0.65;
+    left=left.filter(function(sec){ if(sec.getBoundingClientRect().top<line){ sec.classList.add("on"); return false; } return true; });
+    if(!left.length){ removeEventListener("scroll", check); removeEventListener("resize", check); } }
+  addEventListener("scroll", check, {passive:true}); addEventListener("resize", check); check();
+})();
+</script>
+</body>
+</html>
