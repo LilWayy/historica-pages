@@ -45,7 +45,7 @@
 :root{
   --pad: max(32px, calc((100vw - var(--container)) / 2));
   --col: 560px;
-  --head: 120px;
+  --head: 80px;
   --text-top: max(184px, calc((var(--stage) - 440px) / 2));
 }
 *{box-sizing:border-box; margin:0}
@@ -179,6 +179,7 @@ body{letter-spacing:var(--ls-text)}
   --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
   /* панель: --panel (#122C51 80%) всегда с этим размытием */
   --panel-filter: blur(6px);
+  --panel: rgba(18,44,81,0.8);           /* фон панелей: #122C51, 80% */
   --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
   /* затемнения карты */
   --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
@@ -204,6 +205,16 @@ body{letter-spacing:var(--ls-text)}
 .btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
   -webkit-backdrop-filter:none; backdrop-filter:none}
 .btn.solid:hover{background:var(--white-hover)}
+
+/* фон шапки (19 дек 2026, выбор Андрея, header-variants/scroll.html, вариант A):
+   вверху страницы шапка прозрачная, после 40px прокрутки проявляется панель.
+   Вкладки и кнопки при этом не двигаются и не меняются. Отдельный слой, а не
+   фон самой шапки: размытие на шапке отключило бы размытие у меню внутри неё.
+   Без скриптов панель видна сразу. Высота шапки — --head: 80, уже 1000 — 64. */
+.head-bg{position:absolute; inset:0; z-index:-1; opacity:0; pointer-events:none; border-bottom:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  transition:opacity var(--dur-3) var(--ease)}
+.site-head.scrolled .head-bg, html:not(.js) .head-bg{opacity:1}
 
 /* навигация — одна плашка (вариант B из header-variants/index.html):
    шесть отдельных плашек сливались со светлыми полигонами */
@@ -804,7 +815,7 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
    здесь раскладка 1440) */
 @media (min-width: 561px) and (max-width: 1000px){ :root{--t-h1:48px; --t-h2:40px} }
 @media (max-width: 1000px){
-  :root{--pad:32px; --head:80px; --text-top:128px}
+  :root{--pad:32px; --head:64px; --text-top:128px}
   .intro{right:var(--pad); width:auto; max-width:var(--col)}
   .stop-in{flex-direction:column; align-items:flex-start; gap:var(--s-32)}
   .stop-text{flex:none; width:auto; max-width:var(--col)}
@@ -950,6 +961,7 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
 <body>
 
 <header class="site-head">
+  <div class="head-bg" aria-hidden="true"></div>
   <a class="logo" href="https://www.historica.org/">
     <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
          onerror="this.replaceWith(document.createTextNode('Historica'))">
@@ -1004,6 +1016,12 @@ html:not(.js) .stop-in{position:relative; inset:auto; min-height:var(--stage)}
     </details>
   </div>
 </header>
+<script>
+/* Фон шапки: проявляется после 40px прокрутки (стили — .head-bg в общем блоке) */
+(function(){ var h=document.querySelector(".site-head");
+  function f(){ h.classList.toggle("scrolled", window.scrollY > 40); }
+  f(); addEventListener("scroll", f, {passive:true}); })();
+</script>
 
 <!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
 <dialog class="auth" id="auth" aria-labelledby="authTitle">

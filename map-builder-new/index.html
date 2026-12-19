@@ -43,7 +43,7 @@
 :root{
   --pad: max(32px, calc((100vw - var(--container)) / 2));
   --col: 560px;
-  --head: 120px;
+  --head: 80px;
   --text-top: max(184px, calc((var(--stage) - 440px) / 2));
 }
 *{box-sizing:border-box; margin:0}
@@ -177,6 +177,7 @@ body{letter-spacing:var(--ls-text)}
   --white-hover: rgba(255,255,255,0.88); /* наведение на главную кнопку */
   /* панель: --panel (#122C51 80%) всегда с этим размытием */
   --panel-filter: blur(6px);
+  --panel: rgba(18,44,81,0.8);           /* фон панелей: #122C51, 80% */
   --map-blur: blur(3px);                 /* карта под текстом на сцене Maps */
   /* затемнения карты */
   --scrim-top: linear-gradient(rgba(11,30,58,0.85), rgba(11,30,58,0));
@@ -202,6 +203,16 @@ body{letter-spacing:var(--ls-text)}
 .btn.solid{background:var(--white); color:var(--navy); border-color:var(--white);
   -webkit-backdrop-filter:none; backdrop-filter:none}
 .btn.solid:hover{background:var(--white-hover)}
+
+/* фон шапки (19 дек 2026, выбор Андрея, header-variants/scroll.html, вариант A):
+   вверху страницы шапка прозрачная, после 40px прокрутки проявляется панель.
+   Вкладки и кнопки при этом не двигаются и не меняются. Отдельный слой, а не
+   фон самой шапки: размытие на шапке отключило бы размытие у меню внутри неё.
+   Без скриптов панель видна сразу. Высота шапки — --head: 80, уже 1000 — 64. */
+.head-bg{position:absolute; inset:0; z-index:-1; opacity:0; pointer-events:none; border-bottom:1px solid var(--line);
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  transition:opacity var(--dur-3) var(--ease)}
+.site-head.scrolled .head-bg, html:not(.js) .head-bg{opacity:1}
 
 /* навигация — одна плашка (вариант B из header-variants/index.html):
    шесть отдельных плашек сливались со светлыми полигонами */
@@ -919,9 +930,9 @@ html:has(.auth[open]){overflow:hidden} /* страница под окном н�
    первый экран 1А, шторка 2Б3, Одиссея 3А, гифка 4Г. Экраны не держат 900 — идут
    своей высотой; поля 16; шапка и подвал — как на Maps. */
 /* шапка 80 с ≤1000 — как у Maps (9 декабря 2026; раньше только на телефоне) */
-@media (max-width: 1000px){ :root{--head:80px} }
+@media (max-width: 1000px){ :root{--head:64px} }
 @media (max-width: 560px){
-  :root{--pad:16px; --head:80px}
+  :root{--pad:16px; --head:64px}
   .logo, .logo img{height:32px}
   .logo{font-size:var(--t-logo)}
   .head-cta{gap:var(--s-8); align-items:center}
@@ -1166,6 +1177,7 @@ html.show-grid .grid12{display:block}
 <body>
 
 <header class="site-head">
+  <div class="head-bg" aria-hidden="true"></div>
   <a class="logo" href="https://www.historica.org/">
     <img src="https://cdn.prod.website-files.com/646c7a1593afedae7e3bfa8b/646c8330ddadcd170d882033_Group-32.svg" alt="Historica"
          onerror="this.replaceWith(document.createTextNode('Historica'))">
@@ -1220,6 +1232,12 @@ html.show-grid .grid12{display:block}
     </details>
   </div>
 </header>
+<script>
+/* Фон шапки: проявляется после 40px прокрутки (стили — .head-bg в общем блоке) */
+(function(){ var h=document.querySelector(".site-head");
+  function f(){ h.classList.toggle("scrolled", window.scrollY > 40); }
+  f(); addEventListener("scroll", f, {passive:true}); })();
+</script>
 
 <!-- Окно входа (прототип, ?login). Стили — общий блок «вход» в design-tokens/shared.css. -->
 <dialog class="auth" id="auth" aria-labelledby="authTitle">
