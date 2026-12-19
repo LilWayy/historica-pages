@@ -542,6 +542,7 @@ main{padding:var(--head) var(--pad) var(--s-80); min-height:calc(var(--screen) -
    Technology и Map Builder. Картинки — с CDN Webflow. */
 :root{
   --accent:#E2B867;
+  --panel: rgba(18,44,81,0.8); /* фон панелей из правил: #122C51, 80% — как в Technology */
   --colw: calc((var(--container) - 11 * var(--gutter)) / 12);
   --span-8: calc(8 * var(--colw) + 7 * var(--gutter));
   --span-6: calc(6 * var(--colw) + 5 * var(--gutter));
@@ -606,9 +607,16 @@ a.it:focus-visible{outline:var(--focus); outline-offset:4px; border-radius:var(-
 .all-h p{margin-top:var(--s-16); font:var(--ts-lead); color:var(--text-2)}
 .all-h a{color:var(--white); text-underline-offset:3px}
 .grid{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--s-48) var(--gutter); margin-top:var(--s-64)}
-.grid .fig{aspect-ratio:16/10}
-.grid .meta{margin-top:var(--s-16)}
-.grid .h{margin-top:var(--s-8); font:var(--ts-label-l)}
+/* каждая новость — карточка, как шаги и соседние статьи в Technology (18 дек 2026: без контейнера
+   сетка смотрелась россыпью). Фото во всю ширину карточки, текст с полями 24 */
+.grid > a.it{border-radius:var(--r-l); border:1px solid var(--line); overflow:hidden;
+  background:var(--panel); -webkit-backdrop-filter:var(--panel-filter); backdrop-filter:var(--panel-filter);
+  transition:border-color var(--dur-2) var(--ease)}
+.grid .fig{aspect-ratio:16/10; border-radius:0; border-bottom:1px solid var(--line)}
+.grid .meta{margin:var(--s-24) var(--s-24) 0}
+.grid .h{margin:var(--s-8) var(--s-24) var(--s-24); font:var(--ts-label-l)}
+@media (hover: hover){ .grid > a.it:hover{border-color:var(--glass-stroke)} }
+.grid > a.it:focus-visible{outline-offset:2px; border-radius:var(--r-l)}
 
 /* 3. финал — как в About us и Technology */
 .outro{position:relative; overflow:hidden; isolation:isolate; margin:var(--s-80) var(--pad); padding:var(--s-64); border-radius:var(--r-l); border:1px solid var(--line); text-align:center;
