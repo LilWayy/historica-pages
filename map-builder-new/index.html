@@ -109,7 +109,9 @@ a{color:inherit}
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
-  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-label-m: 24px;   /* подзаголовок третьего уровня внутри статьи */
+  --t-sub:     28px;   /* заголовок над текстом в карточке; телефон 24. 20 сливался с Roboto 16 (Таня, 19 дек 2026) */
+  --t-label-l: 32px;   /* крупный ярлык, раздел статьи, логотип подвала; телефон 28 */
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
@@ -121,7 +123,7 @@ a{color:inherit}
   --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
   --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
 }
-@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-l: 28px; --t-sub: 24px; --t-label-s: 14px } }
 
 /* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
    Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
@@ -139,6 +141,8 @@ a{color:inherit}
   --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
   --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
   --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-sub:      400 var(--t-sub)/var(--lh-head) var(--serif);      /* заголовок над текстом; отступ до текста 16, в статьях 24 */
+  --ts-label-m:  400 var(--t-label-m)/var(--lh-head) var(--serif);  /* подзаголовок в статье */
   --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
   --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
   /* Roboto: Regular и Medium */
