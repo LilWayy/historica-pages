@@ -94,7 +94,9 @@ a{color:inherit}
   /* кегли: Garamond */
   --t-label-s: 16px;   /* подписи карточек; телефон 14 */
   --t-label:   20px;   /* подписи на карте, заголовки заметок */
-  --t-label-l: 32px;   /* крупный ярлык, логотип подвала */
+  --t-label-m: 24px;   /* подзаголовок третьего уровня внутри статьи */
+  --t-sub:     28px;   /* заголовок над текстом в карточке; телефон 24. 20 сливался с Roboto 16 (Таня, 19 дек 2026) */
+  --t-label-l: 32px;   /* крупный ярлык, раздел статьи, логотип подвала; телефон 28 */
   --t-logo:    40px;
   --t-h2:      48px;
   --t-h1:      64px;
@@ -106,7 +108,7 @@ a{color:inherit}
   --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px;
   --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px; --s-80: 80px;
 }
-@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-s: 14px } }
+@media (max-width: 560px){ :root{ --t-logo: 28px; --t-h1: 40px; --t-h2: 32px; --t-lead: 16px; --t-label-l: 28px; --t-sub: 24px; --t-label-s: 14px } }
 
 /* ---------- текстовые стили (8 декабря 2026, лист design-tokens/type.html) ----------
    Как Text Styles в Figma: семейство + начертание + кегль + межстрочный под
@@ -124,6 +126,8 @@ a{color:inherit}
   --ts-h1:       400 var(--t-h1)/var(--lh-head) var(--serif);
   --ts-h2:       400 var(--t-h2)/var(--lh-head) var(--serif);
   --ts-label-l:  400 var(--t-label-l)/var(--lh-head) var(--serif);  /* As it was / What if… */
+  --ts-sub:      400 var(--t-sub)/var(--lh-head) var(--serif);      /* заголовок над текстом; отступ до текста 16, в статьях 24 */
+  --ts-label-m:  400 var(--t-label-m)/var(--lh-head) var(--serif);  /* подзаголовок в статье */
   --ts-label:    400 var(--t-label)/var(--lh-head) var(--serif);    /* города, заметки */
   --ts-label-s:  400 var(--t-label-s)/var(--lh-head) var(--serif);  /* подписи карточек */
   /* Roboto: Regular и Medium */
@@ -568,11 +572,11 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .hero{min-height:100vh; min-height:100svh; display:flex; flex-direction:column; justify-content:center;
   padding:calc(var(--head) + var(--s-48)) var(--pad) var(--s-64)}
 .hero h1{font:400 clamp(48px, 5.6vw, 80px)/1.05 var(--serif)}
-/* шаги — заголовок 20, не 32: в 32 ломались в две строки и спорили с h1 */
+/* шаги — заголовок --ts-sub (28): 20 сливался с текстом (Таня, 19 дек 2026) */
 .how{list-style:none; margin:var(--s-64) 0 0; padding:0}
 .how i{font:var(--ts-num); font-style:normal; font-variant-numeric:tabular-nums; color:var(--accent)}
-.how h2{margin-top:var(--s-8); font:var(--ts-label); text-wrap:balance}
-.how p{margin-top:var(--s-12); font:var(--ts-body); color:var(--text-1)}
+.how h2{margin-top:var(--s-8); font:var(--ts-sub); text-wrap:balance}
+.how p{margin-top:var(--s-16); font:var(--ts-body); color:var(--text-1)}
 .how-fig, .pn-fig{position:relative; margin:0}
 .how-fig img, .pn-fig img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
 
@@ -631,7 +635,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 .ch-n{font:var(--ts-overline); letter-spacing:var(--ls-caps); font-variant-numeric:tabular-nums; color:var(--accent); padding-top:var(--s-12)}
 .ch-b{min-width:0}
 .ch-b > :first-child{margin-top:0}
-.post .ch-b > h3.sub{margin-top:var(--s-40); font:var(--ts-label)}
+.post .ch-b > h3.sub{margin-top:var(--s-40); font:var(--ts-label-m)}
 .post strong{color:var(--white); font-weight:500}
 .post a{color:var(--white); text-underline-offset:3px}
 .post code{font-size:.9em; padding:0 var(--s-4); border-radius:4px; background:var(--hover); color:var(--white)}
@@ -657,7 +661,7 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
    превью из статьи, дата, название и кнопка. Вся карточка — ссылка, .btn внутри — её видимая кнопка. */
 .post-nav > a{text-decoration:none; color:var(--white); transition:border-color var(--dur-2) var(--ease)}
 .post-nav > a[hidden]{display:none}
-.post-nav > a:hover{border-color:var(--glass-stroke)}
+.post-nav > a:hover{border-color:var(--stroke)}
 .post-nav > a:hover .btn{background:var(--glass-hover)}
 .post-nav > a:focus-visible{outline:var(--focus); outline-offset:2px}
 .post-nav > a:active .btn{transform:scale(0.98)}
@@ -776,8 +780,6 @@ body::after{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none
 @media (max-width: 700px){
   .hero{padding-top:calc(var(--head) + var(--s-32))}
   .hero h1{font:var(--ts-h1)}
-  .post h2.pt{font:var(--ts-label-l)}
-  .post h3{font:var(--ts-label)}
   .post p, .post li{font:var(--ts-body)}
   .outro{margin:var(--s-64) var(--pad); padding:var(--s-40) var(--s-24)}
   .tech .actions .btn{flex:1 1 auto; justify-content:center}
